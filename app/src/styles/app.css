@@ -1,0 +1,586 @@
+/* Loupe app shell — HIG-flavored: flat, minimal chrome, no gradients. */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-system);
+  font-size: var(--type-body);
+  color: var(--label-primary);
+  background: var(--bg-primary);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---------------- Toolbar (§6.2: perintah juga ada di menu bar) ---------------- */
+
+.toolbar {
+  height: var(--toolbar-height);
+  min-height: var(--toolbar-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  background: var(--bg-secondary);
+  border-bottom: var(--border-hairline) solid var(--separator);
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.toolbar-spacer {
+  flex: 1;
+}
+
+.toolbar-separator {
+  width: 1px;
+  height: 18px;
+  background: var(--separator);
+  margin: 0 var(--space-1);
+}
+
+.tool-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px; /* §4: kontrol macOS default 28pt, min 20pt */
+  padding: 0 var(--space-3);
+  border: var(--border-hairline) solid transparent;
+  border-radius: var(--radius-medium);
+  background: transparent;
+  color: var(--label-primary);
+  font-family: inherit;
+  font-size: var(--type-callout);
+  cursor: default;
+}
+
+.tool-button:hover:not(:disabled) {
+  background: var(--fill-primary);
+}
+
+.tool-button:active:not(:disabled) {
+  background: var(--fill-primary);
+}
+
+.tool-button:disabled {
+  color: var(--label-tertiary);
+}
+
+.tool-button.primary {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.tool-button.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.tool-button svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.tool-button:focus-visible,
+.tab:focus-visible,
+.statusbar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ---------------- Workspace & panes ---------------- */
+
+.workspace {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--bg-primary);
+}
+
+.workspace-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---------------- Inspector (DESIGN-SYSTEM §6.6) ---------------- */
+
+.inspector {
+  width: 240px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  overflow-y: auto;
+  background: var(--bg-secondary);
+  border-left: var(--border-hairline) solid var(--separator);
+}
+
+.inspector-header {
+  font-size: var(--type-headline, 13px);
+  font-weight: 600;
+  color: var(--label-primary);
+}
+
+.inspector-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.inspector-section-title {
+  font-size: var(--type-subheadline);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--label-secondary);
+  padding-bottom: var(--space-1);
+  border-bottom: var(--border-hairline) solid var(--separator);
+}
+
+.inspector-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 20px;
+}
+
+.inspector-label {
+  font-size: var(--type-subheadline);
+  color: var(--label-secondary);
+  flex: none;
+}
+
+.inspector-value {
+  font-size: var(--type-callout);
+  color: var(--label-primary);
+  text-align: right;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.inspector-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: ltr;
+}
+
+.inspector-warn {
+  color: var(--state-warning);
+}
+
+.canvas-bg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: var(--space-1);
+}
+
+.canvas-bg-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-small);
+  border: var(--border-hairline) solid var(--separator);
+  cursor: default;
+  padding: 0;
+}
+
+.canvas-bg-swatch.active {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.canvas-bg-swatch:hover {
+  border-color: var(--label-secondary);
+}
+
+.inspector-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: var(--border-hairline) solid var(--separator);
+  flex: none;
+}
+
+/* ---------------- Contextual menu (DESIGN-SYSTEM §6.5) ---------------- */
+
+.context-menu {
+  position: fixed;
+  z-index: 1000;
+  padding: 4px 0;
+  background: var(--bg-primary);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: 6px;
+  box-shadow: var(--shadow-medium, 0 4px 16px rgb(0 0 0 / 0.16));
+  display: flex;
+  flex-direction: column;
+}
+
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  height: 24px;
+  padding: 0 var(--space-3);
+  border: none;
+  background: transparent;
+  color: var(--label-primary);
+  font-family: inherit;
+  font-size: var(--type-body);
+  text-align: left;
+  cursor: default;
+}
+
+.context-menu-item:hover:not(:disabled),
+.context-menu-item:focus-visible {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  outline: none;
+}
+
+.context-menu-item:disabled {
+  color: var(--label-tertiary);
+}
+
+.context-menu-item:hover:not(:disabled) .context-menu-shortcut {
+  color: var(--accent-contrast);
+}
+
+.context-menu-shortcut {
+  font-size: var(--type-callout);
+  color: var(--label-tertiary);
+}
+
+.context-menu-sep {
+  height: 1px;
+  margin: 4px 12px;
+  background: var(--separator);
+}
+
+.panel-group-fill {
+  height: 100%;
+}
+
+.panel-fill {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+
+.resize-handle {
+  background: var(--separator);
+  transition: background 120ms ease-out;
+}
+
+.resize-handle:hover,
+.resize-handle[data-resize-handle-active] {
+  background: var(--accent);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-primary);
+}
+
+.group + .group {
+  border-left: var(--border-hairline) solid var(--separator);
+}
+
+.group-stacked + .group-stacked {
+  border-left: none;
+  border-top: var(--border-hairline) solid var(--separator);
+}
+
+.group-inactive .tabbar {
+  background: var(--bg-secondary);
+}
+
+/* ---------------- Tab bar ---------------- */
+
+.tabbar {
+  height: var(--tabbar-height);
+  min-height: var(--tabbar-height);
+  display: flex;
+  align-items: stretch;
+  background: var(--bg-secondary);
+  border-bottom: var(--border-hairline) solid var(--separator);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.tabbar::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  min-width: 90px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border-right: var(--border-hairline) solid var(--separator);
+  background: transparent;
+  color: var(--label-secondary);
+  font-size: var(--type-callout);
+  cursor: default;
+  position: relative;
+}
+
+.tab.active {
+  background: var(--bg-primary);
+  color: var(--label-primary);
+}
+
+.tab:hover:not(.active) {
+  background: rgb(0 0 0 / 0.04);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tab:hover:not(.active) {
+    background: rgb(255 255 255 / 0.05);
+  }
+}
+
+.tab-dragging {
+  opacity: 0.4;
+}
+
+.tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.tab-dirty {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--label-secondary);
+  flex: none;
+}
+
+.tab-close {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--label-secondary);
+  cursor: default;
+  flex: none;
+}
+
+.tab:hover .tab-close,
+.tab.active .tab-close {
+  display: inline-flex;
+}
+
+.tab-close:hover {
+  background: var(--fill-primary);
+  color: var(--label-primary);
+}
+
+.tabbar-empty-drop {
+  flex: 1;
+}
+
+/* ---------------- Excalidraw panes ---------------- */
+
+.panes {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.pane {
+  position: absolute;
+  inset: 0;
+  /* visibility (not display) keeps layout size so Excalidraw stays measured */
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.pane.active {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.pane .excalidraw {
+  /* Excalidraw dark theme inverts the canvas (white bg → looks black).
+     Loupe shows the document's REAL colors instead (DESIGN-SYSTEM §6.7):
+     !important so it wins over Excalidraw's .theme--dark definition. */
+  --theme-filter: none !important;
+}
+
+/* ---------------- Empty state (§6: bukan layar kosong) ---------------- */
+
+.empty-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  background: var(--bg-primary);
+  color: var(--label-secondary);
+}
+
+.empty-state svg {
+  width: 44px;
+  height: 44px;
+  color: var(--label-tertiary);
+}
+
+.empty-title {
+  font-size: var(--type-title2);
+  font-weight: 600;
+  color: var(--label-primary);
+}
+
+.empty-sub {
+  font-size: var(--type-callout);
+  color: var(--label-secondary);
+  text-align: center;
+  max-width: 360px;
+  line-height: 1.4;
+}
+
+.empty-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.empty-disclaimer {
+  position: absolute;
+  bottom: var(--space-5);
+  font-size: var(--type-caption);
+  color: var(--label-tertiary);
+}
+
+/* ---------------- Status bar ---------------- */
+
+.statusbar {
+  height: var(--statusbar-height);
+  min-height: var(--statusbar-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  font-size: var(--type-caption);
+  color: var(--label-secondary);
+  background: var(--bg-secondary);
+  border-top: var(--border-hairline) solid var(--separator);
+  overflow: hidden;
+}
+
+.statusbar-name {
+  color: var(--label-primary);
+  font-size: var(--type-subheadline);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.statusbar-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  direction: rtl; /* ellipsis at start for long paths */
+  text-align: left;
+}
+
+.statusbar-warn {
+  color: var(--state-warning);
+  font-weight: 500;
+}
+
+.statusbar-right {
+  display: flex;
+  gap: var(--space-3);
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.statusbar-badge {
+  color: var(--label-tertiary);
+}
+
+/* ---------------- Error banner ---------------- */
+
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: rgb(255 59 48 / 0.12);
+  border-bottom: var(--border-hairline) solid var(--state-error);
+  color: var(--label-primary);
+  font-size: var(--type-callout);
+}
+
+.error-banner .error-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.error-banner button {
+  border: none;
+  background: transparent;
+  color: var(--label-secondary);
+  cursor: default;
+  font-size: var(--type-callout);
+}
+
+/* ---------------- Drag-over affordance for tab drops ---------------- */
+
+.tabbar.drop-target {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* Reduce Motion (§7) */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

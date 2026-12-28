@@ -1,0 +1,18 @@
+# Dependencies & build output
+node_modules/
+dist/
+app/src-tauri/target/
+app/src-tauri/gen/
+
+# Test artifacts
+test-results/
+playwright-report/
+
+# Editors / OS
+.DS_Store
+*.local
+
+# Logs & env (never commit secrets)
+*.log
+.env
+.env.*

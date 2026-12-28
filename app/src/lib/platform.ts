@@ -1,0 +1,335 @@
+/**
+ * Platform abstraction: real Tauri backend in the desktop app, browser
+ * fallback (localStorage-backed fake FS) for Vitest/Playwright.
+ *
+ * Only user-file operations go through Rust commands (atomic writes, mtime);
+ * drafts use the Tauri FS plugin; recents/workspace use the Tauri Store plugin.
+ */
+
+export const isTauri: boolean =
+  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+export interface FileInfo {
+  mtimeMs: number;
+  size: number;
+}
+
+export interface LoupePlatform {
+  readText(path: string): Promise<string>;
+  saveTextAtomic(path: string, contents: string): Promise<void>;
+  saveBytesAtomic(path: string, data: Uint8Array): Promise<void>;
+  fileInfo(path: string): Promise<FileInfo | null>;
+  /** Native multi-select open dialog; returns null when cancelled. */
+  openFileDialog(): Promise<string[] | null>;
+  /** Native save dialog; returns null when cancelled. */
+  saveFileDialog(suggestedName: string): Promise<string | null>;
+  confirm(message: string, okLabel?: string, cancelLabel?: string): Promise<boolean>;
+  alert(message: string): Promise<void>;
+  recentFiles(): Promise<string[]>;
+  addRecentFile(path: string): Promise<void>;
+  workspaceSnapshot(): Promise<string | null>;
+  saveWorkspaceSnapshot(json: string): Promise<void>;
+  revealInFinder(path: string): Promise<void>;
+  onFileOpened(cb: (paths: string[]) => void): Promise<() => void>;
+  pendingFiles(): Promise<string[]>;
+  /** Drafts (crash recovery) — keyed by file path. */
+  draftSave(key: string, contents: string): Promise<void>;
+  draftLoad(key: string): Promise<string | null>;
+  draftDelete(key: string): Promise<void>;
+  /** Test hooks — only implemented by the browser platform. */
+  __seed?(path: string, contents: string): void;
+  __touch?(path: string): void;
+}
+
+/* ------------------------------------------------------------------ */
+/* Browser / test fallback: localStorage-backed fake FS               */
+/* ------------------------------------------------------------------ */
+
+const FS_KEY = "loupe.fs";
+const META_KEY = "loupe.fs.meta";
+const RECENT_KEY = "loupe.recent";
+const WORKSPACE_KEY = "loupe.workspace";
+const DRAFT_PREFIX = "loupe.draft.";
+
+type FakeFs = Record<string, string>;
+type FakeMeta = Record<string, { mtimeMs: number }>;
+
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key: string, value: unknown) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+const fs = {
+  all(): FakeFs {
+    return readJson<FakeFs>(FS_KEY, {});
+  },
+  meta(): FakeMeta {
+    return readJson<FakeMeta>(META_KEY, {});
+  },
+  write(path: string, contents: string) {
+    const all = fs.all();
+    all[path] = contents;
+    writeJson(FS_KEY, all);
+    const meta = fs.meta();
+    meta[path] = { mtimeMs: Date.now() };
+    writeJson(META_KEY, meta);
+  },
+  /** Test hook: seed without changing mtime afterwards. */
+  seed(path: string, contents: string) {
+    const all = fs.all();
+    all[path] = contents;
+    writeJson(FS_KEY, all);
+    const meta = fs.meta();
+    if (!meta[path]) meta[path] = { mtimeMs: Date.now() };
+    writeJson(META_KEY, meta);
+  },
+  /** Test hook: bump mtime to simulate external modification. */
+  touch(path: string) {
+    const meta = fs.meta();
+    meta[path] = { mtimeMs: Date.now() + 10_000 };
+    writeJson(META_KEY, meta);
+  },
+};
+
+const fileOpenedListeners: Array<(paths: string[]) => void> = [];
+
+export const browserPlatform: LoupePlatform = {
+  async readText(path) {
+    const all = fs.all();
+    if (!(path in all)) throw new Error(`File not found: ${path}`);
+    return all[path];
+  },
+  async saveTextAtomic(path, contents) {
+    fs.write(path, contents);
+  },
+  async saveBytesAtomic(path, data) {
+    // Store as latin1-ish string is lossy; use base64 for binary in fake FS.
+    let bin = "";
+    for (let i = 0; i < data.length; i++) bin += String.fromCharCode(data[i]);
+    fs.write(path, `base64:${btoa(bin)}`);
+  },
+  async fileInfo(path) {
+    const meta = fs.meta()[path];
+    if (!meta) return null;
+    const all = fs.all();
+    const size = (all[path] ?? "").length;
+    return { mtimeMs: meta.mtimeMs, size };
+  },
+  async openFileDialog() {
+    // Browser mode has no native dialog; e2e uses window.__loupe.openPaths.
+    return null;
+  },
+  async saveFileDialog(suggestedName) {
+    return `/downloads/${suggestedName}`;
+  },
+  async confirm(message, okLabel = "OK", cancelLabel = "Cancel") {
+    return window.confirm(`${message}\n\n[${okLabel} / ${cancelLabel}]`);
+  },
+  async alert(message) {
+    window.alert(message);
+  },
+  async recentFiles() {
+    return readJson<string[]>(RECENT_KEY, []);
+  },
+  async addRecentFile(path) {
+    const list = readJson<string[]>(RECENT_KEY, []).filter((p) => p !== path);
+    list.unshift(path);
+    writeJson(RECENT_KEY, list.slice(0, 12));
+  },
+  async workspaceSnapshot() {
+    return localStorage.getItem(WORKSPACE_KEY);
+  },
+  async saveWorkspaceSnapshot(json) {
+    localStorage.setItem(WORKSPACE_KEY, json);
+  },
+  async revealInFinder() {
+    /* no-op in browser */
+  },
+  async onFileOpened(cb) {
+    fileOpenedListeners.push(cb);
+    return () => {
+      const i = fileOpenedListeners.indexOf(cb);
+      if (i >= 0) fileOpenedListeners.splice(i, 1);
+    };
+  },
+  async pendingFiles() {
+    const pending = readJson<string[]>("loupe.pending", []);
+    writeJson("loupe.pending", []);
+    return pending;
+  },
+  async draftSave(key, contents) {
+    localStorage.setItem(DRAFT_PREFIX + key, contents);
+  },
+  async draftLoad(key) {
+    return localStorage.getItem(DRAFT_PREFIX + key);
+  },
+  async draftDelete(key) {
+    localStorage.removeItem(DRAFT_PREFIX + key);
+  },
+  /* test hooks (browser only) */
+  __seed: (path, contents) => fs.seed(path, contents),
+  __touch: (path) => fs.touch(path),
+};
+
+/* ------------------------------------------------------------------ */
+/* Tauri implementation                                               */
+/* ------------------------------------------------------------------ */
+
+async function tauri<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<T>(cmd, args);
+}
+
+function encodeBase64(bytes: Uint8Array): string {
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+export const tauriPlatform: LoupePlatform = {
+  readText: (path) => tauri<string>("read_text", { path }),
+  saveTextAtomic: (path, contents) =>
+    tauri<void>("save_text_atomic", { path, contents }),
+  saveBytesAtomic: async (path, data) => {
+    await tauri<void>("save_bytes_b64", {
+      path,
+      data: encodeBase64(data),
+    });
+  },
+  fileInfo: (path) => tauri<FileInfo | null>("file_info", { path }),
+  async openFileDialog() {
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const result = await open({
+      multiple: true,
+      filters: [{ name: "Excalidraw", extensions: ["excalidraw"] }],
+    });
+    if (!result) return null;
+    return Array.isArray(result) ? result : [result];
+  },
+  async saveFileDialog(suggestedName) {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    return save({
+      defaultPath: suggestedName,
+      filters: [{ name: "Excalidraw", extensions: ["excalidraw"] }],
+    });
+  },
+  async confirm(message, okLabel = "OK", cancelLabel = "Cancel") {
+    const { ask } = await import("@tauri-apps/plugin-dialog");
+    return ask(message, { title: "Loupe", okLabel, cancelLabel });
+  },
+  async alert(message) {
+    const { message: msg } = await import("@tauri-apps/plugin-dialog");
+    await msg(message, { title: "Loupe", kind: "warning" });
+  },
+  async recentFiles() {
+    const { Store } = await import("@tauri-apps/plugin-store");
+    const store = await Store.load("loupe.json");
+    return (await store.get<string[]>("recent")) ?? [];
+  },
+  async addRecentFile(path) {
+    const { Store } = await import("@tauri-apps/plugin-store");
+    const store = await Store.load("loupe.json");
+    const list = ((await store.get<string[]>("recent")) ?? []).filter(
+      (p) => p !== path,
+    );
+    list.unshift(path);
+    const recent = list.slice(0, 12);
+    await store.set("recent", recent);
+    await store.save();
+    // Keep the native File ▸ Open Recent submenu in sync.
+    const { invoke } = await import("@tauri-apps/api/core");
+    try {
+      await invoke("set_recent_files", { paths: recent });
+    } catch {
+      /* menu rebuild is non-critical */
+    }
+  },
+  async workspaceSnapshot() {
+    const { Store } = await import("@tauri-apps/plugin-store");
+    const store = await Store.load("loupe.json");
+    return (await store.get<string>("workspace")) ?? null;
+  },
+  async saveWorkspaceSnapshot(json) {
+    const { Store } = await import("@tauri-apps/plugin-store");
+    const store = await Store.load("loupe.json");
+    await store.set("workspace", json);
+    await store.save();
+  },
+  async revealInFinder(path) {
+    await tauri<void>("reveal_in_finder", { path });
+  },
+  async onFileOpened(cb) {
+    const { listen } = await import("@tauri-apps/api/event");
+    const un = await listen<string[]>("file-opened", (ev) => cb(ev.payload));
+    return un;
+  },
+  pendingFiles: () => tauri<string[]>("pending_files"),
+  async draftSave(key, contents) {
+    const { writeTextFile, BaseDirectory } = await import(
+      "@tauri-apps/plugin-fs"
+    );
+    await writeTextFile(`${key.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`, contents, {
+      baseDir: BaseDirectory.AppData,
+      create: true,
+    });
+  },
+  async draftLoad(key) {
+    const { readTextFile, BaseDirectory } = await import(
+      "@tauri-apps/plugin-fs"
+    );
+    try {
+      return await readTextFile(
+        `${key.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`,
+        { baseDir: BaseDirectory.AppData },
+      );
+    } catch {
+      return null;
+    }
+  },
+  async draftDelete(key) {
+    const { remove, BaseDirectory } = await import("@tauri-apps/plugin-fs");
+    try {
+      await remove(`${key.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`, {
+        baseDir: BaseDirectory.AppData,
+      });
+    } catch {
+      /* already gone */
+    }
+  },
+};
+
+export const platform: LoupePlatform = isTauri ? tauriPlatform : browserPlatform;
+
+/* Test/e2e hooks (browser only) */
+declare global {
+  interface Window {
+    __loupe?: {
+      openPaths: (paths: string[]) => void;
+      __seedFile: (path: string, contents: string) => void;
+      __touchFile: (path: string) => void;
+      __emitFileOpened: (paths: string[]) => void;
+      __setPending: (paths: string[]) => void;
+      __state: () => {
+        docs: Array<{
+          name: string;
+          path: string;
+          dirty: boolean;
+          elements: number;
+        }>;
+        tabs: number;
+        groups: Array<{ id: string; tabs: number; active: string | null }>;
+      };
+    };
+  }
+}

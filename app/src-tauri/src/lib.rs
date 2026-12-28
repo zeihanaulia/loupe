@@ -1,0 +1,545 @@
+use base64::Engine;
+use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use tauri::{
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
+    AppHandle, Emitter, Manager, RunEvent, Wry,
+};
+
+/// Shared native state.
+pub struct NativeState {
+    /// Files opened before the frontend was ready to receive events.
+    pending_files: Mutex<Vec<String>>,
+    /// Recent-files list (mirrors the JS Store copy for the native menu).
+    recent: Mutex<Vec<String>>,
+    /// Current appearance mode for the View ▸ Appearance checkmarks.
+    appearance: Mutex<String>,
+    /// Set by the frontend once its `file-opened` listener is attached.
+    frontend_ready: AtomicBool,
+}
+
+impl Default for NativeState {
+    fn default() -> Self {
+        Self {
+            pending_files: Mutex::new(Vec::new()),
+            recent: Mutex::new(Vec::new()),
+            appearance: Mutex::new("system".to_string()),
+            frontend_ready: AtomicBool::new(false),
+        }
+    }
+}
+
+#[derive(Serialize, Clone)]
+struct FileInfo {
+    mtime_ms: u64,
+    size: u64,
+}
+
+/* ------------------------------------------------------------------ */
+/* File commands                                                       */
+/* ------------------------------------------------------------------ */
+
+#[tauri::command]
+fn read_text(path: String) -> Result<String, String> {
+    std::fs::read_to_string(&path).map_err(|e| format!("Cannot read {path}: {e}"))
+}
+
+/// Atomic write: temp file in the same directory + fsync + rename, so a
+/// crash mid-write can never truncate the original document.
+fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+    let dir = path.parent().ok_or_else(|| "Invalid file path".to_string())?;
+    let file_name = path
+        .file_name()
+        .ok_or_else(|| "Invalid file path".to_string())?
+        .to_string_lossy()
+        .to_string();
+    let tmp = dir.join(format!(".{file_name}.{}.tmp", std::process::id()));
+    let result = (|| -> Result<(), String> {
+        let mut f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
+        f.write_all(bytes).map_err(|e| e.to_string())?;
+        f.sync_all().map_err(|e| e.to_string())?;
+        drop(f);
+        std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
+}
+
+#[tauri::command]
+fn save_text_atomic(path: String, contents: String) -> Result<(), String> {
+    write_atomic(std::path::Path::new(&path), contents.as_bytes())
+}
+
+#[tauri::command]
+fn save_bytes_b64(path: String, data: String) -> Result<(), String> {
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|e| e.to_string())?;
+    write_atomic(std::path::Path::new(&path), &bytes)
+}
+
+#[tauri::command]
+fn file_info(path: String) -> Result<Option<FileInfo>, String> {
+    match std::fs::metadata(&path) {
+        Ok(md) => {
+            let mtime_ms = md
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            Ok(Some(FileInfo {
+                mtime_ms,
+                size: md.len(),
+            }))
+        }
+        Err(_) => Ok(None),
+    }
+}
+
+#[tauri::command]
+fn reveal_in_finder(path: String) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .args(["-R", &path])
+            .status()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let dir = std::path::Path::new(&path)
+            .parent()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default();
+        std::process::Command::new("xdg-open")
+            .arg(&dir)
+            .status()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* File-open delivery (cold start, single instance, menus)             */
+/* ------------------------------------------------------------------ */
+
+fn is_excalidraw(path: &str) -> bool {
+    path.to_ascii_lowercase().ends_with(".excalidraw")
+}
+
+/// Deliver opened files: queue them while the frontend is still booting,
+/// emit `file-opened` once it is listening.
+fn deliver(app: &AppHandle, paths: Vec<String>) {
+    let files: Vec<String> = paths.into_iter().filter(|p| is_excalidraw(p)).collect();
+    if files.is_empty() {
+        return;
+    }
+    focus_main_window(app);
+    let state = app.state::<NativeState>();
+    if state.frontend_ready.load(Ordering::SeqCst) {
+        let _ = app.emit("file-opened", files);
+    } else {
+        state.pending_files.lock().unwrap().extend(files);
+    }
+}
+
+fn focus_main_window(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+}
+
+#[tauri::command]
+fn pending_files(app: AppHandle) -> Vec<String> {
+    let state = app.state::<NativeState>();
+    let taken = std::mem::take(&mut *state.pending_files.lock().unwrap());
+    taken
+}
+
+#[tauri::command]
+fn set_frontend_ready(app: AppHandle) {
+    app.state::<NativeState>()
+        .frontend_ready
+        .store(true, Ordering::SeqCst);
+}
+
+/// Keep the View ▸ Appearance checkmarks in sync with the frontend store.
+#[tauri::command]
+fn set_appearance_mode(app: AppHandle, mode: String) -> Result<(), String> {
+    {
+        let state = app.state::<NativeState>();
+        let mut current = state.appearance.lock().unwrap();
+        if *current == mode {
+            return Ok(());
+        }
+        *current = mode;
+    }
+    let menu = build_menu(&app).map_err(|e| e.to_string())?;
+    app.set_menu(menu)
+        .map_err(|e| e.to_string())
+        .map(|_| ())
+}
+
+/// Smoke-test hook (scripts/native-smoke.sh): returns the file path to
+/// open+edit+save when `LOUPE_SMOKE_SAVE` is set, `None` otherwise.
+#[tauri::command]
+fn smoke_save_target() -> Option<String> {
+    std::env::var("LOUPE_SMOKE_SAVE").ok().filter(|s| !s.is_empty())
+}
+
+#[tauri::command]
+fn set_recent_files(app: AppHandle, paths: Vec<String>) -> Result<(), String> {
+    {
+        let state = app.state::<NativeState>();
+        *state.recent.lock().unwrap() = paths;
+    }
+    // Rebuild the File menu so the Open Recent submenu matches.
+    let menu = build_menu(&app).map_err(|e| e.to_string())?;
+    app.set_menu(menu).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/* ------------------------------------------------------------------ */
+/* Native menus                                                        */
+/* ------------------------------------------------------------------ */
+
+fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let state = app.state::<NativeState>();
+    let recent_paths: Vec<String> = state.recent.lock().unwrap().clone();
+
+    let open = MenuItem::with_id(app, "open", "Open…", true, Some("CmdOrCtrl+O"))?;
+    let save = MenuItem::with_id(app, "save", "Save", true, Some("CmdOrCtrl+S"))?;
+    let save_as =
+        MenuItem::with_id(app, "save-as", "Save As…", true, Some("Shift+CmdOrCtrl+S"))?;
+    let close_tab =
+        MenuItem::with_id(app, "close-tab", "Close Tab", true, Some("CmdOrCtrl+W"))?;
+
+    // Open Recent (empty state shows a disabled placeholder)
+    let mut recent_items: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = Vec::new();
+    let placeholder: MenuItem<Wry>;
+    if recent_paths.is_empty() {
+        placeholder = MenuItem::with_id(app, "recent-empty", "No Recent Documents", false, None::<&str>)?;
+        recent_items.push(&placeholder);
+    }
+    let recent_owned: Vec<MenuItem<Wry>> = recent_paths
+        .iter()
+        .map(|p| {
+            let name = std::path::Path::new(p)
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| p.clone());
+            MenuItem::with_id(app, format!("recent:{p}"), name, true, None::<&str>)
+        })
+        .collect::<Result<_, _>>()?;
+    for item in &recent_owned {
+        recent_items.push(item);
+    }
+    let recent_menu = Submenu::with_items(app, "Open Recent", true, &recent_items)?;
+    drop(recent_items);
+
+    let file_menu = Submenu::with_items(
+        app,
+        "File",
+        true,
+        &[
+            &open,
+            &recent_menu,
+            &PredefinedMenuItem::separator(app)?,
+            &save,
+            &save_as,
+            &PredefinedMenuItem::separator(app)?,
+            &close_tab,
+        ],
+    )?;
+
+    let undo = PredefinedMenuItem::undo(app, Some("Undo"))?;
+    let redo = PredefinedMenuItem::redo(app, Some("Redo"))?;
+    let cut = PredefinedMenuItem::cut(app, Some("Cut"))?;
+    let copy = PredefinedMenuItem::copy(app, Some("Copy"))?;
+    let paste = PredefinedMenuItem::paste(app, Some("Paste"))?;
+    let select_all = PredefinedMenuItem::select_all(app, Some("Select All"))?;
+    let edit_menu = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[&undo, &redo, &PredefinedMenuItem::separator(app)?, &cut, &copy, &paste, &PredefinedMenuItem::separator(app)?, &select_all],
+    )?;
+
+    let split_h = MenuItem::with_id(
+        app,
+        "split-h",
+        "Split Editor Side by Side",
+        true,
+        Some("CmdOrCtrl+\\"),
+    )?;
+    let split_v = MenuItem::with_id(
+        app,
+        "split-v",
+        "Split Editor Stacked",
+        true,
+        Some("Shift+CmdOrCtrl+\\"),
+    )?;
+    let next_tab =
+        MenuItem::with_id(app, "next-tab", "Next Tab", true, Some("Alt+CmdOrCtrl+Right"))?;
+    let prev_tab =
+        MenuItem::with_id(app, "prev-tab", "Previous Tab", true, Some("Alt+CmdOrCtrl+Left"))?;
+    let toggle_inspector = MenuItem::with_id(
+        app,
+        "toggle-inspector",
+        "Toggle Inspector",
+        true,
+        Some("Shift+CmdOrCtrl+I"),
+    )?;
+    let appearance = {
+        let cur = state.appearance.lock().unwrap().clone();
+        let sys = CheckMenuItem::with_id(
+            app,
+            "appearance-system",
+            "System",
+            true,
+            cur == "system",
+            None::<&str>,
+        )?;
+        let light = CheckMenuItem::with_id(
+            app,
+            "appearance-light",
+            "Light",
+            true,
+            cur == "light",
+            None::<&str>,
+        )?;
+        let dark = CheckMenuItem::with_id(
+            app,
+            "appearance-dark",
+            "Dark",
+            true,
+            cur == "dark",
+            None::<&str>,
+        )?;
+        Submenu::with_items(app, "Appearance", true, &[&sys, &light, &dark])?
+    };
+    let close_group =
+        MenuItem::with_id(app, "close-group", "Close Editor Group", true, None::<&str>)?;
+    let export_png = MenuItem::with_id(app, "export-png", "Export PNG…", true, None::<&str>)?;
+    let export_svg = MenuItem::with_id(app, "export-svg", "Export SVG…", true, None::<&str>)?;
+    let view_menu = Submenu::with_items(
+        app,
+        "View",
+        true,
+        &[
+            &split_h,
+            &split_v,
+            &close_group,
+            &PredefinedMenuItem::separator(app)?,
+            &next_tab,
+            &prev_tab,
+            &toggle_inspector,
+            &PredefinedMenuItem::separator(app)?,
+            &appearance,
+            &PredefinedMenuItem::separator(app)?,
+            &export_png,
+            &export_svg,
+        ],
+    )?;
+
+    let hide = PredefinedMenuItem::hide(app, Some("Hide Loupe"))?;
+    let hide_others = PredefinedMenuItem::hide_others(app, Some("Hide Others"))?;
+    let show_all = PredefinedMenuItem::show_all(app, Some("Show All"))?;
+    let quit = PredefinedMenuItem::quit(app, None)?;
+    let app_menu = Submenu::with_items(
+        app,
+        "Loupe",
+        true,
+        &[&hide, &hide_others, &show_all, &PredefinedMenuItem::separator(app)?, &quit],
+    )?;
+
+    let minimize = PredefinedMenuItem::minimize(app, Some("Minimize"))?;
+    let zoom = PredefinedMenuItem::zoom(app, Some("Zoom"))?;
+    let close_window = PredefinedMenuItem::close_window(app, Some("Close Window"))?;
+    let window_menu = Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[&minimize, &zoom, &PredefinedMenuItem::separator(app)?, &close_window],
+    )?;
+
+    let menu = Menu::with_items(
+        app,
+        &[&app_menu, &file_menu, &edit_menu, &view_menu, &window_menu],
+    )?;
+    Ok(menu)
+}
+
+/* ------------------------------------------------------------------ */
+/* Setup                                                               */
+/* ------------------------------------------------------------------ */
+
+pub fn run() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_store::Builder::default().build())
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            // Another instance launched with file arguments (Windows/Linux;
+            // macOS double-clicks go through RunEvent::Opened instead).
+            let files: Vec<String> = argv
+                .into_iter()
+                .skip(1)
+                .filter(|a| is_excalidraw(a))
+                .collect();
+            deliver(&app.clone().into(), files);
+        }))
+        .manage(NativeState::default())
+        .invoke_handler(tauri::generate_handler![
+            read_text,
+            save_text_atomic,
+            save_bytes_b64,
+            file_info,
+            reveal_in_finder,
+            pending_files,
+            set_frontend_ready,
+            set_recent_files,
+            set_appearance_mode,
+            smoke_save_target,
+        ])
+        .on_menu_event(|app, event| {
+            let id = event.id().0.clone();
+            if let Some(path) = id.strip_prefix("recent:") {
+                deliver(&app.clone(), vec![path.to_string()]);
+                return;
+            }
+            let _ = app.emit("menu-action", id);
+        })
+        .setup(|app| {
+            // Cold launch: files passed as CLI args (mainly Windows/Linux).
+            let argv_files: Vec<String> = std::env::args().skip(1).filter(|a| is_excalidraw(a)).collect();
+            if !argv_files.is_empty() {
+                let handle = app.handle().clone();
+                deliver(&handle, argv_files);
+            }
+
+            let menu = build_menu(&app.handle().clone())?;
+            app.set_menu(menu)?;
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building Loupe");
+
+    app.run(|app_handle, event| {
+        if let RunEvent::Opened { urls, .. } = event {
+            let files: Vec<String> = urls
+                .iter()
+                .filter_map(|u| u.to_file_path().ok())
+                .map(|p| p.display().to_string())
+                .collect();
+            deliver(app_handle, files);
+        }
+    });
+}
+
+/* ------------------------------------------------------------------ */
+/* Tests — exercise the REAL command functions against a real FS       */
+/* ------------------------------------------------------------------ */
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "loupe-test-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn save_text_atomic_writes_content_and_leaves_no_temp_file() {
+        let dir = scratch("atomic");
+        let path = dir.join("doc.excalidraw");
+        let body = "{\"type\":\"excalidraw\",\"version\":2,\"elements\":[]}";
+
+        save_text_atomic(path.display().to_string(), body.to_string()).unwrap();
+
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), body);
+        let entries: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(
+            entries,
+            vec![std::ffi::OsString::from("doc.excalidraw")],
+            "no .tmp leftovers after atomic write"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_text_atomic_overwrites_existing_file_in_place() {
+        let dir = scratch("overwrite");
+        let path = dir.join("doc.excalidraw");
+        save_text_atomic(path.display().to_string(), "old".into()).unwrap();
+        save_text_atomic(path.display().to_string(), "new-content".into()).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new-content");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_bytes_b64_roundtrips_binary_export_payload() {
+        let dir = scratch("bytes");
+        let path = dir.join("export.png");
+        let data: Vec<u8> = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 255];
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&data);
+
+        save_bytes_b64(path.display().to_string(), b64).unwrap();
+
+        assert_eq!(std::fs::read(&path).unwrap(), data);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn file_info_reports_size_and_mtime_and_none_for_missing() {
+        let dir = scratch("info");
+        let path = dir.join("doc.excalidraw");
+        save_text_atomic(path.display().to_string(), "12345".into()).unwrap();
+
+        let info = file_info(path.display().to_string()).unwrap().expect("info");
+        assert_eq!(info.size, 5);
+        assert!(info.mtime_ms > 0);
+
+        let missing = file_info(dir.join("nope.excalidraw").display().to_string()).unwrap();
+        assert!(missing.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn external_change_is_visible_through_file_info_mtime() {
+        // The "never overwrite silently" guard depends on mtime moving when
+        // another program rewrites the file.
+        let dir = scratch("mtime");
+        let path = dir.join("doc.excalidraw");
+        save_text_atomic(path.display().to_string(), "v1".into()).unwrap();
+        let first = file_info(path.display().to_string()).unwrap().unwrap();
+
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        save_text_atomic(path.display().to_string(), "v2-from-another-program".into()).unwrap();
+        let second = file_info(path.display().to_string()).unwrap().unwrap();
+
+        assert!(
+            second.mtime_ms >= first.mtime_ms && second.size != first.size,
+            "mtime/size must reveal the external change"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
