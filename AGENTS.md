@@ -10,7 +10,7 @@ Status: **v1 implemented** (see `app/`). Stack: **Tauri v2 + Rust** (web fronten
 | --- | --- |
 | `app/` | Tauri v2 + React + `@excalidraw/excalidraw` app — unit tests (Vitest), e2e (Playwright), native smoke test (`app/scripts/native-smoke.sh`) |
 | `DESIGN-SYSTEM.md` | **Single source of truth** for visual & interaction decisions (based on Apple HIG) — tokens are mapped to `app/src/styles/tokens.css` |
-| `ROADMAP.md` | v1/v2 scope — v1 = "open, view, navigate, export" + **tabs & split view** (headline feature); do not add features beyond this without a roadmap revision |
+| `ROADMAP.md` | v1/v2 scope — v1 = "open, view, navigate, export" + **tabs & split view** (headline feature) + **mind mapping** (approved v1.1 feature, `app/src/mindmap/`); do not add features beyond this without a roadmap revision |
 | `.opencode/skills/` | Project-local OpenCode skills (see §Skills) |
 
 ## Mandatory rules
@@ -45,7 +45,7 @@ loupe/
 ├── ROADMAP.md           ← v1/v2 scope + stack decisions
 ├── .opencode/skills/    ← project OpenCode skills
 └── app/                 ← Tauri app (code, tests, build)
-    ├── src/             ← React + TS (stores, components, lib)
+    ├── src/             ← React + TS (stores, components, lib, mindmap engine)
     ├── src-tauri/       ← Rust (atomic file I/O, menus, file association)
     ├── tests/e2e/       ← Playwright
     └── scripts/         ← gen-icon, native-smoke

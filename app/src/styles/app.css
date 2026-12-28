@@ -577,6 +577,99 @@ body {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
+/* ---------------- Mind map "+" button (DESIGN-SYSTEM §6.8) ---------------- */
+
+.mindmap-add {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--label-secondary);
+  background: var(--bg-primary);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-medium);
+  cursor: default;
+  transition:
+    background 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.mindmap-add:hover {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--accent-contrast);
+}
+
+.mindmap-add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------------- Prompt dialog (DESIGN-SYSTEM §6.9) ---------------- */
+
+.prompt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.28);
+}
+
+.prompt-dialog {
+  width: 380px;
+  max-width: calc(100vw - 48px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-primary);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-medium);
+  box-shadow: var(--shadow-medium);
+}
+
+.prompt-label {
+  font-size: var(--type-headline);
+  font-weight: 600;
+  color: var(--label-primary);
+}
+
+.prompt-input {
+  height: 28px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: var(--type-body);
+  color: var(--label-primary);
+  background: var(--bg-primary);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-medium);
+}
+
+.prompt-input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+.prompt-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 /* Reduce Motion (§7) */
 @media (prefers-reduced-motion: reduce) {
   * {

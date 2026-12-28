@@ -20,7 +20,7 @@ export interface LoupePlatform {
   saveBytesAtomic(path: string, data: Uint8Array): Promise<void>;
   fileInfo(path: string): Promise<FileInfo | null>;
   /** Native multi-select open dialog; returns null when cancelled. */
-  openFileDialog(): Promise<string[] | null>;
+  openFileDialog(opts?: { extensions?: string[] }): Promise<string[] | null>;
   /** Native save dialog; returns null when cancelled. */
   saveFileDialog(suggestedName: string): Promise<string | null>;
   confirm(message: string, okLabel?: string, cancelLabel?: string): Promise<boolean>;
@@ -100,6 +100,7 @@ const fs = {
 };
 
 const fileOpenedListeners: Array<(paths: string[]) => void> = [];
+let queuedOpenDialog: string[] | null = null;
 
 export const browserPlatform: LoupePlatform = {
   async readText(path) {
@@ -124,8 +125,10 @@ export const browserPlatform: LoupePlatform = {
     return { mtimeMs: meta.mtimeMs, size };
   },
   async openFileDialog() {
-    // Browser mode has no native dialog; e2e uses window.__loupe.openPaths.
-    return null;
+    // Browser mode: tests queue a result through window.__loupe.__queueOpenDialog.
+    const queued = queuedOpenDialog;
+    queuedOpenDialog = null;
+    return queued;
   },
   async saveFileDialog(suggestedName) {
     return `/downloads/${suggestedName}`;
@@ -208,11 +211,12 @@ export const tauriPlatform: LoupePlatform = {
     });
   },
   fileInfo: (path) => tauri<FileInfo | null>("file_info", { path }),
-  async openFileDialog() {
+  async openFileDialog(opts) {
     const { open } = await import("@tauri-apps/plugin-dialog");
+    const extensions = opts?.extensions ?? ["excalidraw"];
     const result = await open({
       multiple: true,
-      filters: [{ name: "Excalidraw", extensions: ["excalidraw"] }],
+      filters: [{ name: "Files", extensions }],
     });
     if (!result) return null;
     return Array.isArray(result) ? result : [result];
@@ -311,6 +315,11 @@ export const tauriPlatform: LoupePlatform = {
 
 export const platform: LoupePlatform = isTauri ? tauriPlatform : browserPlatform;
 
+/** Test hook: queue the result of the next browser-mode open dialog. */
+export function __queueOpenDialogResult(paths: string[]): void {
+  queuedOpenDialog = paths;
+}
+
 /* Test/e2e hooks (browser only) */
 declare global {
   interface Window {
@@ -320,15 +329,39 @@ declare global {
       __touchFile: (path: string) => void;
       __emitFileOpened: (paths: string[]) => void;
       __setPending: (paths: string[]) => void;
+      __queueOpenDialog: (paths: string[]) => void;
       __state: () => {
         docs: Array<{
           name: string;
           path: string;
           dirty: boolean;
           elements: number;
+          plainRects?: number;
+          mindmap?: {
+            topics: number;
+            connectors: number;
+            direction: string | null;
+            labels: string[];
+            arrows: Array<{
+              x: number;
+              y: number;
+              width: number;
+              height: number;
+            }>;
+            rects: Array<{
+              topicId: string;
+              parentId: string | null;
+              x: number;
+              y: number;
+              width: number;
+              height: number;
+              collapsed: boolean;
+            }>;
+          } | null;
         }>;
         tabs: number;
         groups: Array<{ id: string; tabs: number; active: string | null }>;
+        view?: { scrollX: number; scrollY: number; zoom: number } | null;
       };
     };
   }

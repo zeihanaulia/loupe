@@ -26,6 +26,7 @@ import { useDocuments } from "./store/documents";
 import { useWorkspace } from "./store/workspace";
 import { useInspector } from "./store/inspector";
 import { ContextMenuHost } from "./components/ContextMenu";
+import { PromptDialog } from "./components/PromptDialog";
 import { Inspector } from "./components/Inspector";
 import { runNativeSmokeHook } from "./lib/smoke";
 import { useAppearance } from "./store/appearance";
@@ -297,6 +298,7 @@ export default function App() {
         <Inspector />
       </div>
       <ContextMenuHost />
+      <PromptDialog />
       <StatusBar />
     </div>
   );

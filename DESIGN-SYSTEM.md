@@ -212,6 +212,22 @@ Elevation only marks layers that are genuinely on top — never stack decorative
 - **WYSIWYG canvas:** Excalidraw's dark-mode inversion filter (`--theme-filter`) is **disabled** for Loupe panes — canvas and palette colors are shown as they truly are, light on a dark shell. The shell still follows the §2 tokens.
 - The Excalidraw `theme` prop always follows the effective appearance (shell and canvas stay in sync).
 
+### 6.8 Mind map controls
+
+- Mind maps are **content, not chrome**: topics/connectors are ordinary Excalidraw elements (topics = containers with `type.body` 13 px labels; connectors = sampled-bezier arrows). Branch colors are document content — never reuse them as UI accent colors.
+- **Keyboard-first** (capture-phase, only while a topic is selected and no text field is active): **Tab** = child topic, **Enter** = sibling topic, **Delete/Backspace** = delete whole branch. Double-click edits the label inline (native bound text).
+- **Context menu (right-click a topic)** groups, in order: structure (Add Child / Add Sibling / Collapse–Expand / Delete Branch), then layout (Direction cycle, Layout strategy cycle), then style (Branch Color automatic/custom, Icon…, Note…, Link…, Attachment…), then interchange (Export Outline/OPML, Import…). Menus stay flat (no submenus) with `sep` dividers per §6.5.
+- **Automatic layout** is the default: after text edits or drags the map re-lays out (snap-back when a branch is dropped on empty canvas; reparent when dropped on another topic). Machine-generated relayouts never enter the undo stack; explicit structural commands are single undo steps.
+- **Topic "+" button** (discoverability — right-click must not be the only way): when **exactly one topic is selected** in the active pane, a **22 pt pill button** appears at the topic's **right edge** (`radius.pill`, `border.hairline`, `shadow.medium`, `bg.primary`; hover = `accent` fill + `--accent-contrast` glyph). It is positioned in a `requestAnimationFrame` loop from the live pane transform so it tracks pan/zoom, and clicking it adds a child (same action as Tab). It sits above the canvas (z-index 5), below Excalidraw popups, and stops pointer propagation so the selection survives the click.
+- **Inspector §6.6** gains a *Mind map* section (direction, layout, depth, state, branch color, icon, note, link, attachment) for the selected topic.
+
+### 6.9 Prompt dialog
+
+- In-app modal text input (WKWebView has no `window.prompt`; the Tauri dialog plugin has no text input) — used for icons, notes, links, branch colors, attachments.
+- Panel: `bg.primary`, `border.hairline` `separator`, `radius.medium`, `shadow.medium`, centered over a `rgb(0 0 0 / 28%)` scrim.
+- Label: `type.headline` semibold; input 28 pt high with `radius.medium` and a 2 px `accent` focus ring; actions right-aligned — Cancel (`tool-button`) + OK (`tool-button primary`).
+- Enter submits, Escape cancels (and closes the dialog), clicking the scrim cancels; the input is focused and auto-selected on open.
+
 ---
 
 ## 7. Motion

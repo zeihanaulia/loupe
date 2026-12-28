@@ -12,6 +12,24 @@ A viewer that **opens in one click** — not the seventh editor. Anything that d
 
 ---
 
+## Approved feature: Mind mapping (v1.1)
+
+**Status: APPROVED (Dec 28, 2026).** A first-class mind mapping layer built **on top of the existing Excalidraw engine** — no second canvas, no rebuilt engine. Topics are ordinary Excalidraw elements carrying versioned `customData.mindmap` metadata (round-trip validated), so mind maps coexist with sticky notes, shapes, images, and freehand drawings in the same document.
+
+Scope:
+
+- **Create** a mind map directly on the infinite canvas (context menu → *New Mind Map*).
+- **Structure:** root/child/sibling topics, nested branches; **Tab** = child, **Enter** = sibling, **double-click** = edit text inline (native Excalidraw bound text).
+- **Layout:** automatic via `d3-hierarchy` + `d3-flextree` (default tree strategy) with collision avoidance, plus **ELK.js** as an alternative layered strategy; directions **left, right, bilateral, top-down, bottom-up**; curved connectors rendered as sampled-bezier Excalidraw arrows.
+- **Interaction:** drag a branch onto another topic to reparent (snap-back relayout otherwise), collapse/expand subtrees (subtree stashed in `customData` — nothing lost on save), branch delete/move/copy/style, undo/redo for every structural operation (Excalidraw history, `CaptureUpdateAction.IMMEDIATELY`).
+- **Styling & metadata:** automatic branch coloring (palette by root branch) + per-branch custom color; topic icons, notes, hyperlinks (native element link), attachments (metadata, shown in the Inspector).
+- **Interchange:** Markdown outline import/export, OPML import/export; PNG/SVG/Excalidraw export reuses the existing export pipeline.
+- **Compatibility:** existing `.excalidraw` documents, file association, tabs/splits, save, and offline behavior are untouched; validated via customData round-trip tests.
+
+Design follows `DESIGN-SYSTEM.md` (§6.8 Mind map controls): keyboard-first, contextual controls, minimal chrome.
+
+---
+
 ## v1 — four verbs: open, view, navigate, export
 
 ### 1. Import (open)
