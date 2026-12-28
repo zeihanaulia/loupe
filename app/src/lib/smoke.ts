@@ -1,4 +1,4 @@
-import { isTauri } from "./platform";
+import { isTauri, platform } from "./platform";
 import { openPaths } from "./actions";
 import { loadScene } from "./excalidrawIO";
 import { useDocuments } from "../store/documents";
@@ -17,9 +17,12 @@ export async function runNativeSmokeHook(): Promise<void> {
   if (!isTauri) return;
   try {
     const { invoke } = await import("@tauri-apps/api/core");
-    const path = await invoke<string | null>("smoke_save_target");
-    if (!path) return;
+    const target = await invoke<string | null>("smoke_save_target");
+    if (!target) return;
 
+    // canonicalize: LaunchServices hands /private/tmp/... while the env var
+    // holds /tmp/... — doc.path is canonical, so compare canonically.
+    const path = await platform.canonicalize(target);
     await openPaths([path]);
     const before = useDocuments.getState();
     const doc = Object.values(before.docs).find((d) => d.path === path);

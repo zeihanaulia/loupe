@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { fileNameOf, loadScene, SceneParseError, serializeScene } from "./excalidrawIO";
+import {
+  canonicalJson,
+  fileNameOf,
+  loadScene,
+  SceneParseError,
+  serializeScene,
+} from "./excalidrawIO";
 import { sampleJson } from "../test/fixtures";
 
 describe("loadScene", () => {
@@ -58,5 +64,21 @@ describe("fileNameOf", () => {
       "diagram.excalidraw",
     );
     expect(fileNameOf("C:\\Users\\x\\a.excalidraw")).toBe("a.excalidraw");
+  });
+});
+
+describe("canonicalJson", () => {
+  it("ignores key order (restore vs onChange serialization)", () => {
+    const a = '{"viewBackgroundColor":"#ffffff","gridSize":null,"gridStep":5}';
+    const b = '{"gridStep":5,"gridSize":null,"viewBackgroundColor":"#ffffff"}';
+    expect(canonicalJson(a)).toBe(canonicalJson(b));
+    // nested objects and arrays too
+    expect(canonicalJson('{"x":{"b":1,"a":[2,3]}}')).toBe(
+      canonicalJson('{"x":{"a":[2,3],"b":1}}'),
+    );
+    // different VALUES still differ
+    expect(canonicalJson('{"a":1}')).not.toBe(canonicalJson('{"a":2}'));
+    // invalid JSON falls back to the raw string
+    expect(canonicalJson("{broken")).toBe("{broken");
   });
 });

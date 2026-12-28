@@ -2,10 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDocuments } from "./documents";
 import { useWorkspace } from "./workspace";
 import { platform } from "../lib/platform";
+import { usePrompt } from "./promptStore";
 import { loadScene } from "../lib/excalidrawIO";
 import { sampleJson } from "../test/fixtures";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** All confirmations now go through the in-app prompt modal. */
+const spyConfirm = () =>
+  vi.spyOn(usePrompt.getState(), "askConfirm").mockResolvedValue(false);
 /** commit debounce (200ms) + draft debounce (500ms) + margin */
 const SETTLED = 900;
 
@@ -72,6 +76,17 @@ describe("documents — opening files (acceptance: double-click opens)", () => {
     expect(Object.keys(useDocuments.getState().docs)).toHaveLength(0);
   });
 
+  it("concurrent opens of the same path share one load (race guard)", async () => {
+    seed("/docs/a.excalidraw");
+    const [r1, r2] = await Promise.all([
+      useDocuments.getState().openPath("/docs/a.excalidraw"),
+      useDocuments.getState().openPath("/docs/a.excalidraw"),
+    ]);
+    expect(r1.docId).toBe(r2.docId);
+    expect(Object.keys(useDocuments.getState().docs)).toHaveLength(1);
+    expect(Object.keys(useWorkspace.getState().tabs)).toHaveLength(1);
+  });
+
   it("registers the file in recent files", async () => {
     seed("/docs/a.excalidraw");
     await useDocuments.getState().openPath("/docs/a.excalidraw");
@@ -132,6 +147,31 @@ describe("documents — editing & saving (acceptance: save, integrity)", () => {
     expect(b.docId).not.toBe(a.docId);
   });
 
+  it("reordered appState keys do NOT mark a clean document dirty", async () => {
+    seed("/docs/a.excalidraw");
+    const { docId } = await useDocuments.getState().openPath("/docs/a.excalidraw");
+    const doc = useDocuments.getState().docs[docId];
+    expect(doc.dirty).toBe(false);
+
+    // same VALUES, different key order than restore()'s output (the exact
+    // regression that made freshly opened docs flip to "Unsaved changes")
+    useDocuments.getState().applyChange(docId, {
+      viewId: "view_test",
+      elements: doc.elements,
+      appState: {
+        viewBackgroundColor: doc.appState.viewBackgroundColor!,
+        // runtime value can be null (grid off) even though AppState types it
+        // as number — forward it verbatim, only the KEY ORDER may differ
+        gridSize: doc.appState.gridSize as number,
+        gridStep: doc.appState.gridStep!,
+        gridModeEnabled: doc.appState.gridModeEnabled!,
+      },
+      files: doc.files,
+    });
+    await sleep(300);
+    expect(useDocuments.getState().docs[docId].dirty).toBe(false);
+  });
+
   it("view-state-only changes do not mark the document dirty", async () => {
     seed("/docs/a.excalidraw");
     const { docId } = await useDocuments.getState().openPath("/docs/a.excalidraw");
@@ -160,9 +200,7 @@ describe("documents — external modification (never overwrite silently)", () =>
     expect(changed).toBe(true);
     expect(useDocuments.getState().docs[docId].externalModified).toBe(true);
 
-    const confirmSpy = vi
-      .spyOn(platform, "confirm")
-      .mockResolvedValue(false); // user cancels
+    const confirmSpy = spyConfirm(); // user cancels
     const saved = await useDocuments.getState().save(docId);
     expect(saved).toBe(false);
     expect(confirmSpy).toHaveBeenCalled();
@@ -174,7 +212,7 @@ describe("documents — external modification (never overwrite silently)", () =>
     seed("/docs/a.excalidraw");
     const { docId } = await useDocuments.getState().openPath("/docs/a.excalidraw");
     (platform.__touch as (p: string) => void)("/docs/a.excalidraw");
-    vi.spyOn(platform, "confirm").mockResolvedValue(true); // user confirms
+    spyConfirm().mockResolvedValue(true); // user confirms
 
     const saved = await useDocuments.getState().save(docId);
     expect(saved).toBe(true);
@@ -212,9 +250,7 @@ describe("documents — unsaved-change confirmation & drafts", () => {
     });
     await sleep(300);
 
-    const confirmSpy = vi
-      .spyOn(platform, "confirm")
-      .mockResolvedValue(false); // "Don't Save"
+    const confirmSpy = spyConfirm(); // "Don't Save"
     await useDocuments.getState().closeDoc(docId);
     expect(confirmSpy).toHaveBeenCalled();
     expect(useDocuments.getState().docs[docId]).toBeUndefined();
@@ -233,7 +269,7 @@ describe("documents — unsaved-change confirmation & drafts", () => {
       files: scene.files,
     });
     await sleep(300);
-    vi.spyOn(platform, "confirm").mockResolvedValue(true); // "Save"
+    spyConfirm().mockResolvedValue(true); // "Save"
     await useDocuments.getState().closeDoc(docId);
     expect(useDocuments.getState().docs[docId]).toBeUndefined();
     expect(readFs("/docs/a.excalidraw")).toContain("42");
@@ -250,7 +286,7 @@ describe("documents — unsaved-change confirmation & drafts", () => {
       files: scene.files,
     });
     await sleep(300);
-    vi.spyOn(platform, "confirm").mockResolvedValue(true); // "Save" on close prompt
+    spyConfirm().mockResolvedValue(true); // "Save" on close prompt
     vi.spyOn(platform, "saveTextAtomic").mockRejectedValue("cancelled");
     await useDocuments.getState().closeDoc(docId);
     // document must survive — the save itself was cancelled

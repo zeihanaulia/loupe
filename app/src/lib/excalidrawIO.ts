@@ -85,6 +85,33 @@ export function serializeScene(
   return serializeAsJSON(elements, appState, files, "local");
 }
 
+/**
+ * Order-insensitive JSON form. The official serializer preserves the KEY
+ * ORDER of whatever appState/objects it receives, so a scene loaded via
+ * restore() and the same scene re-serialized from onChange() can produce
+ * different STRINGS with identical content — comparing them raw marked
+ * freshly opened documents dirty. Compare canonically instead.
+ */
+export function canonicalJson(value: string): string {
+  try {
+    return JSON.stringify(sortKeys(JSON.parse(value)));
+  } catch {
+    return value;
+  }
+}
+
+function sortKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      out[key] = sortKeys((value as Record<string, unknown>)[key]);
+    }
+    return out;
+  }
+  return value;
+}
+
 export function fileNameOf(path: string): string {
   const parts = path.split(/[\\/]/);
   return parts[parts.length - 1] || path;

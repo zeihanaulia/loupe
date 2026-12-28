@@ -19,6 +19,8 @@ test("inspector shows document + selection info and toggles", async ({ page }) =
   await expect(inspector).toContainText("alpha.excalidraw");
   await expect(inspector).toContainText("/docs/alpha.excalidraw");
   await expect(inspector).toContainText("Elements1");
+  // wait past the change-commit debounce: a clean document must STAY clean
+  await page.waitForTimeout(600);
   await expect(inspector).toContainText("Saved");
   await expect(inspector).toContainText("Nothing selected");
 

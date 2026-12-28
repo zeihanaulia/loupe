@@ -19,11 +19,12 @@ export interface LoupePlatform {
   saveTextAtomic(path: string, contents: string): Promise<void>;
   saveBytesAtomic(path: string, data: Uint8Array): Promise<void>;
   fileInfo(path: string): Promise<FileInfo | null>;
+  /** Resolve symlinks so /tmp/x and /private/tmp/x are the SAME document. */
+  canonicalize(path: string): Promise<string>;
   /** Native multi-select open dialog; returns null when cancelled. */
   openFileDialog(opts?: { extensions?: string[] }): Promise<string[] | null>;
   /** Native save dialog; returns null when cancelled. */
   saveFileDialog(suggestedName: string): Promise<string | null>;
-  confirm(message: string, okLabel?: string, cancelLabel?: string): Promise<boolean>;
   alert(message: string): Promise<void>;
   recentFiles(): Promise<string[]>;
   addRecentFile(path: string): Promise<void>;
@@ -117,6 +118,9 @@ export const browserPlatform: LoupePlatform = {
     for (let i = 0; i < data.length; i++) bin += String.fromCharCode(data[i]);
     fs.write(path, `base64:${btoa(bin)}`);
   },
+  async canonicalize(path) {
+    return path; // browser fake-FS paths are already literal
+  },
   async fileInfo(path) {
     const meta = fs.meta()[path];
     if (!meta) return null;
@@ -132,9 +136,6 @@ export const browserPlatform: LoupePlatform = {
   },
   async saveFileDialog(suggestedName) {
     return `/downloads/${suggestedName}`;
-  },
-  async confirm(message, okLabel = "OK", cancelLabel = "Cancel") {
-    return window.confirm(`${message}\n\n[${okLabel} / ${cancelLabel}]`);
   },
   async alert(message) {
     window.alert(message);
@@ -211,6 +212,7 @@ export const tauriPlatform: LoupePlatform = {
     });
   },
   fileInfo: (path) => tauri<FileInfo | null>("file_info", { path }),
+  canonicalize: (path) => tauri<string>("canonical_path", { path }),
   async openFileDialog(opts) {
     const { open } = await import("@tauri-apps/plugin-dialog");
     const extensions = opts?.extensions ?? ["excalidraw"];
@@ -227,10 +229,6 @@ export const tauriPlatform: LoupePlatform = {
       defaultPath: suggestedName,
       filters: [{ name: "Excalidraw", extensions: ["excalidraw"] }],
     });
-  },
-  async confirm(message, okLabel = "OK", cancelLabel = "Cancel") {
-    const { ask } = await import("@tauri-apps/plugin-dialog");
-    return ask(message, { title: "Loupe", okLabel, cancelLabel });
   },
   async alert(message) {
     const { message: msg } = await import("@tauri-apps/plugin-dialog");
@@ -251,13 +249,14 @@ export const tauriPlatform: LoupePlatform = {
     const recent = list.slice(0, 12);
     await store.set("recent", recent);
     await store.save();
-    // Keep the native File ▸ Open Recent submenu in sync.
+    // Keep the native File ▸ Open Recent submenu in sync — FIRE AND FORGET:
+    // a menu rebuild must never sit in the save/close critical path (it
+    // dispatches to the main thread, where a blocked close flow used to
+    // deadlock every subsequent invoke).
     const { invoke } = await import("@tauri-apps/api/core");
-    try {
-      await invoke("set_recent_files", { paths: recent });
-    } catch {
+    void invoke("set_recent_files", { paths: recent }).catch(() => {
       /* menu rebuild is non-critical */
-    }
+    });
   },
   async workspaceSnapshot() {
     const { Store } = await import("@tauri-apps/plugin-store");

@@ -1,11 +1,13 @@
 import { create } from "zustand";
 import {
+  canonicalJson,
   fileNameOf,
   loadScene,
   SceneParseError,
   serializeScene,
 } from "../lib/excalidrawIO";
 import { platform } from "../lib/platform";
+import { askConfirm } from "./promptStore";
 import type { AppState, BinaryFiles, ExcalidrawElement, OpenResult } from "../types";
 import { useWorkspace } from "./workspace";
 
@@ -52,6 +54,9 @@ type Doc = import("../types").Doc;
 let seq = 0;
 const uid = () => `doc_${Date.now().toString(36)}_${seq++}`;
 
+/** In-flight opens per CANALICAL path — concurrent opens share one load. */
+const inFlightOpens = new Map<string, Promise<OpenResult>>();
+
 /** Pending (pre-debounce) scene state per doc. */
 const pending = new Map<
   string,
@@ -80,7 +85,10 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
     const doc = get().docs[docId];
     if (!doc) return false;
     const json = serializeScene(p.elements, p.appState, p.files);
-    if (json === doc.json) {
+    // Canonical compare: serializer key-order differs between restore()
+    // and onChange() paths, so raw string equality flagged clean documents
+    // as dirty (and would starve nothing less than the close flow).
+    if (canonicalJson(json) === canonicalJson(doc.json)) {
       // View-state-only change (zoom/pan) — nothing to persist or sync.
       // MUST stay write-free: any store write re-renders the pane, which can
       // re-trigger onChange and starve the debounced workspace persist.
@@ -95,7 +103,7 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
           appState: p.appState,
           files: p.files,
           json,
-          dirty: json !== doc.savedJson,
+          dirty: canonicalJson(json) !== canonicalJson(doc.savedJson),
           dataVersion: doc.dataVersion + 1,
           originViewId: p.originViewId,
         },
@@ -104,6 +112,60 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
     syncDraft(docId);
     return true;
   }
+
+  /** Load (or reuse) a document for an already-canonical path. */
+  const openCanonical = async (path: string): Promise<OpenResult> => {
+    const existing = Object.values(get().docs).find((d) => d.path === path);
+    if (existing) return { docId: existing.id, alreadyOpen: true };
+    try {
+      const contents = await platform.readText(path);
+      const scene = loadScene(contents);
+      const info = await platform.fileInfo(path);
+
+      // Crash-recovery: prefer a newer draft over the on-disk file.
+      let loaded = scene;
+      let dirty = false;
+      const draft = await platform.draftLoad(path);
+      if (draft) {
+        try {
+          const draftScene = loadScene(draft);
+          if (canonicalJson(draftScene.json) !== canonicalJson(scene.json)) {
+            loaded = draftScene;
+            dirty = true;
+          } else {
+            await platform.draftDelete(path);
+          }
+        } catch {
+          await platform.draftDelete(path);
+        }
+      }
+
+      const doc: Doc = {
+        id: uid(),
+        path,
+        name: fileNameOf(path),
+        elements: loaded.elements,
+        appState: loaded.appState,
+        files: loaded.files,
+        json: loaded.json,
+        savedJson: scene.json,
+        dirty,
+        dataVersion: 0,
+        originViewId: null,
+        mtime: info?.mtimeMs ?? null,
+        externalModified: false,
+      };
+      set({ docs: { ...get().docs, [doc.id]: doc }, order: [...get().order, doc.id] });
+      return { docId: doc.id, alreadyOpen: false };
+    } catch (err) {
+      const msg =
+        err instanceof SceneParseError
+          ? `${fileNameOf(path)}: ${err.message}`
+          : `Could not open ${fileNameOf(path)}: ${String(err)}`;
+      set({ error: msg });
+      return { docId: "", alreadyOpen: false, error: msg };
+    }
+  };
 
   function scheduleCommit(docId: string, input: ApplyChangeInput) {
     const existing = pending.get(docId);
@@ -124,66 +186,29 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
     error: null,
 
     async openPath(path, opts) {
-      const existing = Object.values(get().docs).find((d) => d.path === path);
-      if (existing) {
-        if (!opts?.silent) {
-          useWorkspace.getState().ensureTab(existing.id);
-          await platform.addRecentFile(path);
-        }
-        return { docId: existing.id, alreadyOpen: true };
-      }
-      try {
-        const contents = await platform.readText(path);
-        const scene = loadScene(contents);
-        const info = await platform.fileInfo(path);
+      // Canonicalize FIRST: on macOS /tmp/x and /private/tmp/x are the same
+      // file — string-path dedupe without this created TWO documents for one
+      // file, which then fought each other over mtime ("changed on disk"
+      // dialog loop).
+      const canonical = await platform.canonicalize(path);
 
-        // Crash-recovery: prefer a newer draft over the on-disk file.
-        let loaded = scene;
-        let dirty = false;
-        const draft = await platform.draftLoad(path);
-        if (draft) {
-          try {
-            const draftScene = loadScene(draft);
-            if (draftScene.json !== scene.json) {
-              loaded = draftScene;
-              dirty = true;
-            } else {
-              await platform.draftDelete(path);
-            }
-          } catch {
-            await platform.draftDelete(path);
-          }
-        }
-
-        const doc: Doc = {
-          id: uid(),
-          path,
-          name: fileNameOf(path),
-          elements: loaded.elements,
-          appState: loaded.appState,
-          files: loaded.files,
-          json: loaded.json,
-          savedJson: scene.json,
-          dirty,
-          dataVersion: 0,
-          originViewId: null,
-          mtime: info?.mtimeMs ?? null,
-          externalModified: false,
-        };
-        set({ docs: { ...get().docs, [doc.id]: doc }, order: [...get().order, doc.id] });
-        if (!opts?.silent) {
-          useWorkspace.getState().ensureTab(doc.id);
-          await platform.addRecentFile(path);
-        }
-        return { docId: doc.id, alreadyOpen: false };
-      } catch (err) {
-        const msg =
-          err instanceof SceneParseError
-            ? `${fileNameOf(path)}: ${err.message}`
-            : `Could not open ${fileNameOf(path)}: ${String(err)}`;
-        set({ error: msg });
-        return { docId: "", alreadyOpen: false, error: msg };
+      // Concurrent opens of the same file share a single load (race guard:
+      // restore + OS file-open + dialog could otherwise both pass the
+      // "existing" check before either inserted the doc).
+      let op = inFlightOpens.get(canonical);
+      if (!op) {
+        op = openCanonical(canonical);
+        inFlightOpens.set(canonical, op);
+        void op.finally(() => inFlightOpens.delete(canonical));
       }
+      const res = await op;
+
+      // Tab + recents are per-CALLER (silent restore callers skip).
+      if (!opts?.silent && res.docId) {
+        useWorkspace.getState().ensureTab(res.docId); // idempotent by docId
+        await platform.addRecentFile(canonical);
+      }
+      return res;
     },
 
     openJson(contents, name, path = "") {
@@ -232,7 +257,7 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
 
       // Never silently overwrite external modifications.
       if (await get().checkExternal(docId)) {
-        const ok = await platform.confirm(
+        const ok = await askConfirm(
           `"${fresh.name}" was modified on disk since you opened it.\n\nOverwrite the file on disk with your version?`,
           "Overwrite",
           "Cancel",
@@ -307,7 +332,7 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
       get().flush(docId);
       const fresh = get().docs[docId];
       if (fresh?.dirty) {
-        const saveFirst = await platform.confirm(
+        const saveFirst = await askConfirm(
           `Save changes to "${fresh.name}" before closing?`,
           "Save",
           "Don't Save",

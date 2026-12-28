@@ -156,15 +156,14 @@ test("never silently overwrites externally modified files", async ({ page }) => 
     window.__loupe!.__touchFile("/docs/alpha.excalidraw");
   });
 
-  // save must ask first (window.confirm) and keep the disk file on cancel
-  const dialogs: string[] = [];
-  page.on("dialog", async (d) => {
-    dialogs.push(d.message());
-    await d.dismiss(); // cancel
-  });
+  // save must ask first — via the IN-APP confirm modal (native dialogs are
+  // never used for confirmations anymore; they could wedge the close button)
   await page.getByTitle("Save (⌘S)").click();
-  await expect.poll(() => dialogs.length).toBeGreaterThan(0);
-  expect(dialogs[0]).toContain("modified on disk");
+  const modal = page.locator(".prompt-dialog");
+  await expect(modal).toBeVisible();
+  await expect(modal).toContainText("modified on disk");
+  await modal.getByRole("button", { name: "Cancel" }).click();
+  await expect(modal).toHaveCount(0);
   const onDisk = await readFs(page, "/docs/alpha.excalidraw");
   expect(JSON.parse(onDisk!).elements).toHaveLength(0); // untouched
 });

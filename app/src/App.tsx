@@ -27,10 +27,20 @@ import { useWorkspace } from "./store/workspace";
 import { useInspector } from "./store/inspector";
 import { ContextMenuHost } from "./components/ContextMenu";
 import { PromptDialog } from "./components/PromptDialog";
+import { ConfirmDialog } from "./components/ConfirmDialog";
+import { askConfirm } from "./store/promptStore";
 import { Inspector } from "./components/Inspector";
 import { runNativeSmokeHook } from "./lib/smoke";
 import { useAppearance } from "./store/appearance";
 import type { WorkspaceRestore, WorkspaceSnapshot } from "./types";
+
+/** Path → file version (mtime) the user declined to reload. */
+const declinedMtimes = new Map<string, number>();
+/** Single-flight guard for the external-modification checker. */
+let externalCheckRunning = false;
+/** True while a window-close flow is in progress — the external checker
+ *  must stay silent so an unrelated dialog can't hijack the close. */
+let closeRequested = false;
 
 export default function App() {
   const groups = useWorkspace((s) => s.groups);
@@ -121,31 +131,49 @@ export default function App() {
       void (async () => {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         const win = getCurrentWindow();
-        const un = await win.onCloseRequested(async (event) => {
-          const docs = useDocuments.getState();
-          if (!docs.anyDirty()) return;
-          event.preventDefault();
-          const saveFirst = await platform.confirm(
-            "You have unsaved changes. Save them before quitting?",
-            "Save All",
-            "Cancel",
-          );
-          if (!saveFirst) {
-            const discard = await platform.confirm(
-              "Quit without saving your changes?",
-              "Quit",
+        const runCloseFlow = async () => {
+          try {
+            const saveFirst = await askConfirm(
+              "You have unsaved changes. Save them before quitting?",
+              "Save All",
               "Cancel",
             );
-            if (discard) await win.destroy();
-            return;
+            if (!saveFirst) {
+              const discard = await askConfirm(
+                "Quit without saving your changes?",
+                "Quit",
+                "Cancel",
+              );
+              if (discard) await win.destroy();
+              else closeRequested = false; // Cancel → stay open
+              return;
+            }
+            const dirtyIds = Object.values(useDocuments.getState().docs)
+              .filter((d) => d.dirty)
+              .map((d) => d.id);
+            for (const id of dirtyIds) {
+              const ok = await useDocuments.getState().save(id);
+              if (!ok) return;
+            }
+            const latest = useDocuments.getState();
+            for (const id of Object.keys(latest.docs)) latest.flush(id);
+            if (useDocuments.getState().anyDirty()) return;
+            await win.destroy();
+          } catch (err) {
+            console.error("[close] failed; keeping window open:", err);
+          } finally {
+            closeRequested = false;
           }
-          for (const id of Object.values(docs.docs)
-            .filter((d) => d.dirty)
-            .map((d) => d.id)) {
-            const ok = await useDocuments.getState().save(id);
-            if (!ok) return; // cancelled — keep the app open
-          }
-          await win.destroy();
+        };
+
+        const un = await win.onCloseRequested((event) => {
+          const docs = useDocuments.getState();
+          for (const id of Object.keys(docs.docs)) docs.flush(id);
+          if (useDocuments.getState().anyDirty() === false) return; // clean → close
+          event.preventDefault(); // cancel synchronously, then return!
+          if (closeRequested) return; // flow already running
+          closeRequested = true;
+          void runCloseFlow();
         });
         return un;
       })();
@@ -165,21 +193,36 @@ export default function App() {
   useEffect(() => {
     if (!isTauri) return;
     const onFocus = () => {
+      if (externalCheckRunning || closeRequested) return;
+      externalCheckRunning = true;
       void (async () => {
-        const state = useDocuments.getState();
-        for (const d of Object.values(state.docs)) {
-          if (d.externalModified) continue; // already surfaced once
-          const changed = await state.checkExternal(d.id);
-          if (!changed) continue;
-          const fresh = useDocuments.getState().docs[d.id];
-          if (!fresh || fresh.dirty) continue; // save flow warns instead
-          const reload = await platform.confirm(
-            `"${fresh.name}" was changed on disk. Reload it from disk?`,
-            "Reload",
-            "Keep Viewing",
-          );
-          if (reload) await useDocuments.getState().reloadFromDisk(d.id);
-          // decline → keep externalModified flag; status bar shows the warning
+        try {
+          const docs = Object.values(useDocuments.getState().docs);
+          for (const d of docs) {
+            if (d.externalModified) continue; // already surfaced once
+            const info = await platform.fileInfo(d.path);
+            if (!info || info.mtimeMs === d.mtime) continue;
+            if (declinedMtimes.get(d.path) === info.mtimeMs) continue;
+            const changed = await useDocuments.getState().checkExternal(d.id);
+            if (!changed) continue;
+            const fresh = useDocuments.getState().docs[d.id];
+            if (!fresh || fresh.dirty) continue; // save flow warns instead
+            const reload = await askConfirm(
+              `"${fresh.name}" was changed on disk. Reload it from disk?`,
+              "Reload",
+              "Keep Viewing",
+            );
+            if (reload) {
+              declinedMtimes.delete(d.path);
+              await useDocuments.getState().reloadFromDisk(d.id);
+            } else {
+              declinedMtimes.set(d.path, info.mtimeMs); // mute this version
+            }
+          }
+        } catch (err) {
+          console.warn("[external-check] failed:", err);
+        } finally {
+          externalCheckRunning = false;
         }
       })();
     };
@@ -299,6 +342,7 @@ export default function App() {
       </div>
       <ContextMenuHost />
       <PromptDialog />
+      <ConfirmDialog />
       <StatusBar />
     </div>
   );
@@ -326,16 +370,22 @@ async function restoreWorkspace(): Promise<void> {
     const snap = JSON.parse(raw) as PersistedSnapshot;
     if (!snap.groups?.length) return;
 
-    // Open every referenced path silently (no tab creation yet).
+    // Open every referenced path silently (no tab creation yet). Tabs whose
+    // paths canonicalize to the SAME file (symlink aliases like /tmp vs
+    // /private/tmp, or a snapshot polluted before path canonicalization)
+    // collapse into one document instead of resurrecting the duplicate-doc
+    // "changed on disk" dialog loop.
     const pathToDoc = new Map<string, string>();
-    const uniquePaths = [
-      ...new Set(Object.values(snap.tabs).map((t) => t.path)),
-    ];
-    for (const path of uniquePaths) {
-      const res = await useDocuments.getState().openPath(path, {
+    const seenCanonical = new Set<string>();
+    for (const t of Object.values(snap.tabs)) {
+      if (pathToDoc.has(t.path)) continue;
+      const canonical = await platform.canonicalize(t.path);
+      if (seenCanonical.has(canonical)) continue;
+      seenCanonical.add(canonical);
+      const res = await useDocuments.getState().openPath(canonical, {
         silent: true,
       });
-      if (res.docId) pathToDoc.set(path, res.docId);
+      if (res.docId) pathToDoc.set(t.path, res.docId);
     }
 
     // Remap old tab ids → new tabs backed by the reopened docs.

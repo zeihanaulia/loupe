@@ -157,6 +157,15 @@ fn focus_main_window(app: &AppHandle) {
     }
 }
 
+/// Resolve symlinks (macOS: /tmp → /private/tmp) so the same file always
+/// maps to one document path in the frontend.
+#[tauri::command]
+fn canonical_path(path: String) -> String {
+    std::fs::canonicalize(&path)
+        .map(|p| p.display().to_string())
+        .unwrap_or(path)
+}
+
 #[tauri::command]
 fn pending_files(app: AppHandle) -> Vec<String> {
     let state = app.state::<NativeState>();
@@ -404,6 +413,7 @@ pub fn run() {
             save_bytes_b64,
             file_info,
             reveal_in_finder,
+            canonical_path,
             pending_files,
             set_frontend_ready,
             set_recent_files,

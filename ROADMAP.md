@@ -62,6 +62,33 @@ Design follows `DESIGN-SYSTEM.md` (§6.8 Mind map controls): keyboard-first, con
 
 ---
 
+## Phase 2 — Mind map experience (APPROVED, Dec 28 2026)
+
+Focused expansion of the mind mapping layer (no new diagram types yet).
+Priorities — ✓ = already shipped:
+
+| Priority | Feature | Status |
+| --- | --- | --- |
+| P0 | Keyboard navigation & editing (Tab/Enter/⌘Z ✓, plus Shift+Enter, F2, arrow navigation, Space collapse) | in progress |
+| P0 | Automatic layout & reparenting | ✓ shipped |
+| P0 | Document persistence & compatibility | ✓ shipped (customData round-trip tests) |
+| P1 | Mind map visual presets (Minimal, Colorful, Organic, Dark) | planned |
+| P1 | Collapse / expand branches | ✓ shipped |
+| P1 | Multiple layout modes (balanced, logic tree, org chart, fishbone, timeline, radial) — switch without touching the data | planned |
+| P1 | Outline editor with bidirectional canvas sync | planned |
+| P2 | Markdown & OPML import/export | ✓ shipped |
+| P2 | Search across documents | planned |
+| P2 | Mermaid diagram integration | planned |
+| P3 | Presentation mode | planned |
+| P3 | CLI for AI coding agents (e.g. OpenCode emits a `.excalidraw` mind map from repo/architecture analysis and Loupe opens it) | planned |
+
+Keyboard reconciliation note: Loupe intercepts a key only while a mind-map
+topic is the active context and no text field is editing; when a non-topic
+element is selected, Excalidraw keeps its own keys (arrow-nudge etc.).
+`Space` collapses/expands the active branch — hold-space canvas panning is
+therefore unavailable while a topic is active (scroll-panning and the Hand
+tool still work).
+
 ## Deferred to v2
 
 | Feature | Note |
