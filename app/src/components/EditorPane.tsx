@@ -78,6 +78,7 @@ async function doImportOutline(
 interface PaneProps {
   tabId: string;
   docId: string;
+  visible: boolean;
   active: boolean;
 }
 
@@ -86,7 +87,7 @@ interface PaneProps {
  * hidden, not display:none) so undo/redo history, zoom, pan and selection
  * survive tab switches (spec: preserve document state and history).
  */
-export function EditorPane({ tabId, docId, active }: PaneProps) {
+export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
   const viewId = useRef(`view_${tabId}`).current;
   const doc = useDocuments((s) => s.docs[docId]);
   const applyChange = useDocuments((s) => s.applyChange);
@@ -107,6 +108,7 @@ export function EditorPane({ tabId, docId, active }: PaneProps) {
   // Excalidraw's container-level handlers, but only while a topic is
   // selected and no text field is being edited.
   useEffect(() => {
+    if (!active) return;
     const onKey = (ev: KeyboardEvent) => {
       const api = apiRef.current;
       if (!api) return;
@@ -127,7 +129,7 @@ export function EditorPane({ tabId, docId, active }: PaneProps) {
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, []);
+  }, [active]);
 
   // Synchronize this view when another view (or a reload) changed the doc.
   useEffect(() => {
@@ -347,7 +349,7 @@ export function EditorPane({ tabId, docId, active }: PaneProps) {
 
   return (
     <div
-      className={`pane${active ? " active" : ""}`}
+      className={`pane${visible ? " active" : ""}`}
       data-tab={tabId}
       onContextMenuCapture={(e) => openCanvasMenu(e)}
     >

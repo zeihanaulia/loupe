@@ -192,7 +192,9 @@ Elevation only marks layers that are genuinely on top — never stack decorative
 - Active-item highlight = `accent` background + `--accent-contrast` text (follows the system accent color).
 - Separators: `border.hairline` in `separator` color, 4 pt vertical margins.
 - Menu panel: **6 pt** radius, `shadow.medium`, `bg.primary` background.
-- **Tabs:** Close, Close Others, Close Editor Group, Reveal in Finder.
+- **Tabs:** Split Right and Split Down create a second view of the selected
+  tab, then Close, Close Others, Close Editor Group and Reveal in Finder.
+  Keep the menu flat; disable split actions at the editor-group limit.
 - **Canvas:** document actions (Save, Save As…, Export PNG/SVG…, Toggle Inspector), **Canvas Background: #color** (one click = next palette color, `lib/canvasPalette.ts`), **Reset Canvas Background** (back to `#ffffff`, disabled when already default), and **Appearance: …** — editing operations (copy/paste/delete) stay on Excalidraw's shortcuts; do not imitate Excalidraw's menu.
 
 ### 6.6 Inspector

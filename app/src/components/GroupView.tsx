@@ -33,6 +33,7 @@ export function GroupView({ group }: Props) {
               key={tabId}
               tabId={tabId}
               docId={tab.docId}
+              visible={activeTabId === tabId}
               active={isActive && activeTabId === tabId}
             />
           );
