@@ -32,6 +32,7 @@ import { askConfirm } from "./store/promptStore";
 import { Inspector } from "./components/Inspector";
 import { runNativeSmokeHook } from "./lib/smoke";
 import { useAppearance } from "./store/appearance";
+import { installGestureZoom } from "./lib/gestureZoom";
 import type { WorkspaceRestore, WorkspaceSnapshot } from "./types";
 
 /** Path → file version (mtime) the user declined to reload. */
@@ -43,6 +44,7 @@ let externalCheckRunning = false;
 let closeRequested = false;
 
 export default function App() {
+  useEffect(() => installGestureZoom(), []);
   const groups = useWorkspace((s) => s.groups);
   const orientation = useWorkspace((s) => s.orientation);
   const sizes = useWorkspace((s) => s.sizes);

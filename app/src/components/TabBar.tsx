@@ -39,6 +39,25 @@ function Tab({ tabId, active, groupId }: TabProps) {
         const groupTabs = ws.groups.find((g) => g.id === groupId)?.tabIds.length ?? 0;
         useContextMenu.getState().open(e.clientX, e.clientY, [
           {
+            id: "split-right",
+            label: "Split Right",
+            disabled: groupCount >= 4,
+            onClick: () => {
+              useWorkspace.getState().focusTab(tabId);
+              useWorkspace.getState().split("horizontal");
+            },
+          },
+          {
+            id: "split-down",
+            label: "Split Down",
+            disabled: groupCount >= 4,
+            onClick: () => {
+              useWorkspace.getState().focusTab(tabId);
+              useWorkspace.getState().split("vertical");
+            },
+          },
+          { kind: "sep" },
+          {
             id: "close",
             label: "Close",
             shortcut: "⌘W",

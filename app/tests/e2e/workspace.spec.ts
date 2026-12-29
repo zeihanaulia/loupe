@@ -31,6 +31,8 @@ test("multi-document workspace: open, split, drag, edit, save, restore", async (
   await page.getByTitle("Split Editor Side by Side (⌘\\)").click();
   await expect(page.locator(".group")).toHaveCount(2);
   await expect(page.locator(".group").nth(1).locator(".tab")).toHaveCount(1);
+  await expect(page.locator(".group").nth(0).locator(".pane:visible")).toHaveCount(1);
+  await expect(page.locator(".group").nth(1).locator(".pane:visible")).toHaveCount(1);
   const splitState = await page.evaluate(() => window.__loupe!.__state());
   expect(splitState.tabs).toBe(3); // alpha + beta + alpha view
 
@@ -49,6 +51,8 @@ test("multi-document workspace: open, split, drag, edit, save, restore", async (
   await expect(
     page.locator(".group").nth(1).locator(".tab", { hasText: "beta.excalidraw" }),
   ).toHaveCount(1);
+  await expect(page.locator(".group").nth(0).locator(".pane:visible")).toHaveCount(1);
+  await expect(page.locator(".group").nth(1).locator(".pane:visible")).toHaveCount(1);
 
   // --- resize panes (acceptance #5) ---
   const group0 = page.locator(".group").nth(0);
@@ -67,6 +71,8 @@ test("multi-document workspace: open, split, drag, edit, save, restore", async (
   await drawRect(page, 1, { x: 300, y: 250 });
   // group index 0 (first group): alpha
   await drawRect(page, 0, { x: 250, y: 220 });
+  await expect(page.locator(".group").nth(0).locator(".pane:visible")).toHaveCount(1);
+  await expect(page.locator(".group").nth(1).locator(".pane:visible")).toHaveCount(1);
 
   const state = await page.evaluate(() => window.__loupe!.__state());
   const alpha = state.docs.find((d) => d.path === "/docs/alpha.excalidraw")!;
