@@ -18,10 +18,13 @@ results.
 
 ## Before / after screenshots
 
+- `docs/ui-parity/recap/` — **screenshots grouped by merged task** (start
+  here): each folder has a README naming the task, what the image proves, and
+  the tests that cover the behavior.
 - `docs/ui-parity/before/*.png` — captured from `main@119a343` (pre-parity).
-- `docs/ui-parity/after/*.png` — captured from this branch after
-  implementation (same states, same viewport 1280×800; larger viewports in
-  `13-editor-*.png`).
+- `docs/ui-parity/after/*.png` — final recapture from this branch (17 states,
+  same viewport 1280×800; larger viewports in `13-editor-*.png`; dark
+  Libraries at 1920×1080 in `14-libraries-dark-1920x1080.png`).
 - Regenerate with `UI_CAPTURE_DIR=docs/ui-parity/<dir> npx playwright test ui-capture.spec.ts`.
 
 ## Component parity matrix
