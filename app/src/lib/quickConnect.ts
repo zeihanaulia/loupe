@@ -29,8 +29,7 @@ function edge(shape: Shape, dx: number, dy: number) {
   return { x: c.x + dx * factor, y: c.y + dy * factor };
 }
 
-export function connectShapes(api: ExcalidrawImperativeAPI, sourceId: string, targetId: string): boolean {
-  const elements = api.getSceneElementsIncludingDeleted();
+function commitConnection(api: ExcalidrawImperativeAPI, elements: readonly ExcalidrawElement[], sourceId: string, targetId: string): boolean {
   const source = elements.find((element) => element.id === sourceId);
   const target = elements.find((element) => element.id === targetId);
   if (!source || !target || source.id === target.id || !isConnectable(source) || !isConnectable(target)) return false;
@@ -64,6 +63,38 @@ export function connectShapes(api: ExcalidrawImperativeAPI, sourceId: string, ta
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });
   return true;
+}
+
+export function connectShapes(api: ExcalidrawImperativeAPI, sourceId: string, targetId: string): boolean {
+  return commitConnection(api, api.getSceneElementsIncludingDeleted(), sourceId, targetId);
+}
+
+export function createConnectedShape(
+  api: ExcalidrawImperativeAPI,
+  sourceId: string,
+  direction: ConnectDirection,
+  type: "rectangle" | "diamond" | "rounded-rectangle",
+): boolean {
+  const elements = api.getSceneElementsIncludingDeleted();
+  const source = elements.find((element) => element.id === sourceId);
+  if (!source || !isConnectable(source)) return false;
+  const width = 120;
+  const height = 80;
+  const gap = 80;
+  const x = direction === "right" ? source.x + source.width + gap
+    : direction === "left" ? source.x - gap - width
+    : source.x + (source.width - width) / 2;
+  const y = direction === "bottom" ? source.y + source.height + gap
+    : direction === "top" ? source.y - gap - height
+    : source.y + (source.height - height) / 2;
+  // Do not silently create a shape on top of existing content.
+  if (elements.some((element) => !element.isDeleted &&
+      x < element.x + element.width && x + width > element.x &&
+      y < element.y + element.height && y + height > element.y)) return false;
+  const [target] = convertToExcalidrawElements([type === "rounded-rectangle"
+    ? { type: "rectangle", x, y, width, height, roundness: { type: 3 } }
+    : { type, x, y, width, height }]);
+  return commitConnection(api, [...elements, target], sourceId, target.id);
 }
 
 export function targetAtPoint(api: ExcalidrawImperativeAPI, sourceId: string, clientX: number, clientY: number): string | null {

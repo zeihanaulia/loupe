@@ -184,7 +184,10 @@ Elevation only marks layers that are genuinely on top — never stack decorative
 - **Quick connect:** when exactly one supported shape is selected in an
   editable Excalidraw pane, directional controls appear immediately outside
   its bounds. Dragging a control to another supported shape creates a real
-  editable, bound arrow in one undo step. Controls must follow zoom, pan and
+  editable, bound arrow in one undo step. Clicking a control opens a compact
+  shape chooser; the user can create a supported new shape or explicitly
+  choose an existing target. It must never auto-connect to a nearby shape.
+  Controls must follow zoom, pan and
   selection, be keyboard accessible, and never appear in read-only views.
   Unsupported element geometry must not produce a misleading control. Mind
   map topics use their own add-child control instead of quick-connect handles.

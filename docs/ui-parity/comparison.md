@@ -67,7 +67,7 @@ assessment, not a claim of visual or native interaction parity.
 | Page-level settings | **PARTIAL** | Grid and background are supported; reference includes additional page and connection options. |
 | Canvas/background/grid | **PARTIAL** | Grid can be enabled; Loupe preserves actual document background instead of automatically matching the dark reference. |
 | Zoom | **PARTIAL** | Bottom-right zoom works but reset/fit visuals and reference's 1:1 control differ. |
-| Quick connect | **PARTIAL** | Four directional handles bind supported unrotated shapes; no draw.io shape-creation menu, and native acceptance is outstanding. |
+| Quick connect | **PARTIAL** | Four directional handles and a chooser create Step, Decision or End shapes, or connect to an explicitly selected existing shape; the reference offers more choices and native acceptance is outstanding. |
 | Undo/redo position | **PARTIAL** | Excalidraw footer and shortcuts remain; reference places actions in the header. |
 | Page navigation/boundary | **DEFERRED** | Current scene engine has no multi-page document model. |
 | Reference sharing | **DEFERRED** | Draw.io sharing is outside this local/offline editor scope. |

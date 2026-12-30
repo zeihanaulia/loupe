@@ -112,25 +112,30 @@ test("quick connect binds two embedded shapes and saves the arrow", async ({ pag
   await expect.poll(() => page.evaluate(() => window.__loupe!.__state().docs[0]?.elements)).toBe(4);
 });
 
-test("quick connect supports keyboard and undo without modifying shapes", async ({ page }) => {
+test("quick connect asks for a shape instead of connecting to a nearby shape", async ({ page }) => {
   await openScene(page);
   const pane = page.locator(".pane.active");
   await page.getByRole("button", { name: "Insert Database" }).dragTo(pane, { targetPosition: { x: 250, y: 350 } });
   await page.getByRole("button", { name: "Insert Server", exact: true }).dragTo(pane, { targetPosition: { x: 600, y: 350 } });
+  await expect.poll(() => page.evaluate(() => window.__loupe!.__state().docs[0].elements)).toBe(3);
   const box = (await pane.boundingBox())!;
   await page.mouse.click(box.x + 250, box.y + 350);
   const handle = page.getByRole("button", { name: "Connect right" });
   await expect(handle).toBeVisible();
   await handle.focus();
   await page.keyboard.press("Enter");
-  await expect.poll(() => page.evaluate(() => window.__loupe!.__state().docs[0].elements)).toBe(4);
+  const chooser = page.getByRole("dialog", { name: "What comes next" });
+  await expect(chooser).toBeVisible();
+  expect(await page.evaluate(() => window.__loupe!.__state().docs[0].elements)).toBe(3);
+  await chooser.getByRole("button", { name: "Step" }).click();
+  await expect.poll(() => page.evaluate(() => window.__loupe!.__state().docs[0].elements)).toBe(5);
   await page.keyboard.press("Meta+z");
   await expect.poll(() => page.evaluate(async () => {
     const path = "/src/lib/paneRegistry.ts";
     const { paneRegistry } = await import(/* @vite-ignore */ path);
     const tab = document.querySelector<HTMLElement>(".pane.active")!.dataset.tab!;
-    return paneRegistry.get(`view_${tab}`)!.api.getSceneElements().filter((element: { type: string }) => element.type === "arrow").length;
-  })).toBe(0);
+    return paneRegistry.get(`view_${tab}`)!.api.getSceneElements().length;
+  })).toBe(3);
   await page.keyboard.press("Meta+Shift+z");
   await expect.poll(() => page.evaluate(async () => {
     const path = "/src/lib/paneRegistry.ts";
@@ -139,6 +144,97 @@ test("quick connect supports keyboard and undo without modifying shapes", async 
     const arrow = paneRegistry.get(`view_${tab}`)!.api.getSceneElements().find((element: { type: string }) => element.type === "arrow");
     return !!arrow?.startBinding && !!arrow?.endBinding;
   })).toBe(true);
+});
+
+test("quick connect explicitly selects an existing target", async ({ page }) => {
+  await openScene(page);
+  const pane = page.locator(".pane.active");
+  await page.getByRole("button", { name: "Insert Database" }).dragTo(pane, { targetPosition: { x: 250, y: 350 } });
+  await page.getByRole("button", { name: "Insert Client", exact: true }).dragTo(pane, { targetPosition: { x: 430, y: 350 } });
+  await page.getByRole("button", { name: "Insert Server", exact: true }).dragTo(pane, { targetPosition: { x: 600, y: 350 } });
+  await expect.poll(() => page.evaluate(() => window.__loupe!.__state().docs[0].elements)).toBe(4);
+  const targetId = await page.evaluate(async () => {
+    const path = "/src/lib/paneRegistry.ts";
+    const { paneRegistry } = await import(/* @vite-ignore */ path);
+    const tab = document.querySelector<HTMLElement>(".pane.active")!.dataset.tab!;
+    return paneRegistry.get(`view_${tab}`)!.api.getSceneElements().filter((element: { type: string }) => element.type === "image")[2].id;
+  });
+  const box = (await pane.boundingBox())!;
+  await page.mouse.click(box.x + 250, box.y + 350);
+  await page.getByRole("button", { name: "Connect right" }).click();
+  await page.getByRole("dialog", { name: "What comes next" }).getByRole("button", { name: "Connect to shape" }).click();
+  await expect(page.getByText("Select a shape to connect.")).toBeVisible();
+  await page.mouse.click(box.x + 600, box.y + 350);
+  await expect.poll(() => page.evaluate(async (targetId) => {
+    const path = "/src/lib/paneRegistry.ts";
+    const { paneRegistry } = await import(/* @vite-ignore */ path);
+    const tab = document.querySelector<HTMLElement>(".pane.active")!.dataset.tab!;
+    return paneRegistry.get(`view_${tab}`)!.api.getSceneElements().some((element: { type: string; endBinding?: { elementId: string } }) =>
+      element.type === "arrow" && element.endBinding?.elementId === targetId);
+  }, targetId)).toBe(true);
+});
+
+test("quick connect can select an existing target with a keyboard", async ({ page }) => {
+  await openScene(page);
+  const pane = page.locator(".pane.active");
+  await page.getByRole("button", { name: "Insert Database" }).dragTo(pane, { targetPosition: { x: 250, y: 350 } });
+  await page.getByRole("button", { name: "Insert Server", exact: true }).dragTo(pane, { targetPosition: { x: 600, y: 350 } });
+  const box = (await pane.boundingBox())!;
+  await page.mouse.click(box.x + 250, box.y + 350);
+  await page.getByRole("button", { name: "Connect right" }).click();
+  await page.getByRole("button", { name: "Connect to shape" }).click();
+  const targets = page.getByLabel("Available target shapes");
+  const imageTarget = targets.getByRole("button", { name: /^image / });
+  await expect(imageTarget).toHaveCount(1);
+  await imageTarget.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(async () => {
+    const path = "/src/lib/paneRegistry.ts";
+    const { paneRegistry } = await import(/* @vite-ignore */ path);
+    const tab = document.querySelector<HTMLElement>(".pane.active")!.dataset.tab!;
+    return paneRegistry.get(`view_${tab}`)!.api.getSceneElements().some((element: { type: string }) => element.type === "arrow");
+  })).toBe(true);
+});
+
+for (const [name, type] of [["Decision", "diamond"], ["End", "rectangle"]] as const) {
+  test(`quick connect creates a connected ${name} shape`, async ({ page }) => {
+    await openScene(page);
+    const pane = page.locator(".pane.active");
+    await page.getByRole("button", { name: "Insert Database" }).dragTo(pane, { targetPosition: { x: 250, y: 350 } });
+    const box = (await pane.boundingBox())!;
+    await page.mouse.click(box.x + 250, box.y + 350);
+    await page.getByRole("button", { name: "Connect right" }).click();
+    await page.getByRole("dialog", { name: "What comes next" }).getByRole("button", { name }).click();
+    await expect.poll(() => page.evaluate(async ({ name, type }) => {
+      const path = "/src/lib/paneRegistry.ts";
+      const { paneRegistry } = await import(/* @vite-ignore */ path);
+      const tab = document.querySelector<HTMLElement>(".pane.active")!.dataset.tab!;
+      const elements = paneRegistry.get(`view_${tab}`)!.api.getSceneElements();
+      const arrow = elements.find((element: { type: string }) => element.type === "arrow");
+      const target = elements.find((element: { id: string }) => element.id === arrow?.endBinding?.elementId);
+      return !!target && target.type === type && (name !== "End" || !!target.roundness);
+    }, { name, type })).toBe(true);
+  });
+}
+
+test("quick connect cancels without changing the document", async ({ page }) => {
+  await openScene(page);
+  const pane = page.locator(".pane.active");
+  await page.getByRole("button", { name: "Insert Database" }).dragTo(pane, { targetPosition: { x: 250, y: 350 } });
+  await expect.poll(() => page.evaluate(() => window.__loupe!.__state().docs[0].elements)).toBe(2);
+  const box = (await pane.boundingBox())!;
+  await page.mouse.click(box.x + 250, box.y + 350);
+  await page.getByRole("button", { name: "Connect right" }).click();
+  await expect(page.getByRole("dialog", { name: "What comes next" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "What comes next" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Connect right" }).click();
+  await page.getByRole("button", { name: "Connect to shape" }).click();
+  await page.mouse.click(box.x + 700, box.y + 550);
+  await expect(page.getByRole("alert")).toContainText("Choose another supported shape.");
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Select a shape to connect.")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__loupe!.__state().docs[0].elements)).toBe(2);
 });
 
 test("quick connect ignores drops outside the editable pane", async ({ page }) => {
