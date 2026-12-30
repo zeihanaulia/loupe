@@ -276,14 +276,13 @@ export default function App() {
 
   /* ---------- HTML5 file drop (browser mode / fallback) ---------- */
   const onDrop = (e: DragEvent) => {
-    const files = Array.from(e.dataTransfer.files ?? []);
-    const excalidraw = files.filter((f) => f.name.toLowerCase().endsWith(".excalidraw"));
-    if (!excalidraw.length) return;
+    const files = Array.from(e.dataTransfer.files ?? []).filter((f) => isSupportedDocumentPath(f.name));
+    if (!files.length) return;
     e.preventDefault();
     void (async () => {
-      for (const f of excalidraw) {
+      for (const f of files) {
         const text = await f.text();
-        useDocuments.getState().openJson(text, f.name);
+        useDocuments.getState().openText(text, f.name);
       }
     })();
   };

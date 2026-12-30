@@ -33,6 +33,7 @@ interface DocumentsStore {
   openPath(path: string, opts?: OpenPathOptions): Promise<OpenResult>;
   /** Open from in-memory JSON (e.g. clipboard paste). */
   openJson(contents: string, name: string, path?: string): OpenResult;
+  openText(contents: string, name: string): OpenResult;
   applyChange(docId: string, input: ApplyChangeInput): boolean;
   /** Native text edit (Mermaid source editor); same debounced commit path. */
   applyText(docId: string, text: string, viewId: string): boolean;
@@ -155,9 +156,18 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
             await platform.draftDelete(path);
           }
         } catch {
-          // A future-version or damaged draft may contain the only copy of
-          // unsaved work. Preserve it and fail closed instead of deleting it.
-          throw new SceneParseError("Recovery draft could not be read; it was preserved.");
+          // A damaged draft (e.g. truncated by a crash mid-write) must never
+          // make the real file unopenable. Ask first: fail closed on decline,
+          // drop the unreadable draft and open from disk on consent.
+          const openAnyway = await askConfirm(
+            "A recovery draft for this file could not be read (it may be damaged).\n\nOpen the file from disk anyway? The unreadable draft will be removed.",
+            "Open from disk",
+            "Cancel",
+          );
+          if (!openAnyway) {
+            throw new SceneParseError("Recovery draft could not be read; it was preserved.");
+          }
+          await platform.draftDelete(path);
         }
       }
 
@@ -203,16 +213,14 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
     });
   }
 
-  /** Editable-view guard shared by scene and text change paths. */
+  /** Editable-view guard shared by scene and text change paths. Fails closed:
+      only a registered tab of this document that is currently editable may write. */
   function canEditView(docId: string, viewId: string): boolean {
     if (!get().docs[docId]) return false;
     const tabs = useWorkspace.getState().tabs;
     const tabId = viewId.startsWith("view_") ? viewId.slice(5) : null;
-    if (tabId?.startsWith("tab_") && tabs[tabId]?.docId !== docId) return false;
-    if (tabId && tabs[tabId]?.docId === docId && editableTabForDoc(tabs, docId) !== tabId) {
-      return false;
-    }
-    return true;
+    if (!tabId || !tabs[tabId] || tabs[tabId].docId !== docId) return false;
+    return editableTabForDoc(tabs, docId) === tabId;
   }
 
   async function saveDocument(docId: string): Promise<boolean> {
@@ -312,6 +320,37 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
       }
     },
 
+    /** Browser-mode drop ingestion: format routed by the file's extension. */
+    openText(contents, name) {
+      try {
+        const format = getDocumentFormatForPath(name);
+        const scene = format.load(contents);
+        const doc: Doc = {
+          id: uid(),
+          path: "",
+          name,
+          formatId: format.id,
+          elements: scene.elements,
+          appState: scene.appState,
+          files: scene.files,
+          json: scene.json,
+          savedJson: scene.json,
+          dirty: false,
+          dataVersion: 0,
+          originViewId: null,
+          mtime: null,
+          externalModified: false,
+        };
+        set({ docs: { ...get().docs, [doc.id]: doc }, order: [...get().order, doc.id] });
+        useWorkspace.getState().ensureTab(doc.id);
+        return { docId: doc.id, alreadyOpen: false };
+      } catch (err) {
+        const msg = `Could not open dropped file: ${String(err)}`;
+        set({ error: msg });
+        return { docId: "", alreadyOpen: false, error: msg };
+      }
+    },
+
     applyChange(docId, input) {
       // Ignore callbacks from an editor view that has already been removed.
       if (!canEditView(docId, input.viewId)) return false;
@@ -382,8 +421,11 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
             },
           },
         });
+        // The draft at the OLD path is superseded by the destination file.
+        // Remove it unconditionally so reopening the old file cannot
+        // resurrect phantom "unsaved" changes that are already saved elsewhere.
+        await platform.draftDelete(doc.path);
         if (dirty) syncDraft(docId);
-        else await platform.draftDelete(doc.path);
         await platform.addRecentFile(destination);
         return true;
       } catch (err) {

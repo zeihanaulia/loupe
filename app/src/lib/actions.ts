@@ -89,8 +89,12 @@ export async function importSvgAsset(source?: string, drop?: { tabId: string; cl
   const docId = tabId ? ws.tabs[tabId]?.docId : undefined;
   if (!tabId || !docId || editableTabForDoc(ws.tabs, docId) !== tabId) return;
   if (drop && !ws.groups.some((g) => g.activeTabId === tabId)) return;
-  // Assets are an Excalidraw capability; other engines have no image scene.
-  if (useDocuments.getState().docs[docId]?.formatId !== "excalidraw") return;
+  // Assets are an Excalidraw capability; give visible feedback instead of a
+  // silent no-op (e.g. the always-enabled File ▸ Import SVG menu on Mermaid).
+  if (useDocuments.getState().docs[docId]?.formatId !== "excalidraw") {
+    useDocuments.setState({ error: "SVG import is only available for Excalidraw documents." });
+    return;
+  }
   try {
     if (source === undefined) {
       const paths = await platform.openFileDialog({ extensions: ["svg"] });

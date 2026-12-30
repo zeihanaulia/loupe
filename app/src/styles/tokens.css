@@ -48,6 +48,7 @@
   --type-caption: 10px;
   --type-title2: 17px;
   --type-code: 12px; /* §3.2 type.code (Menlo 12/17) */
+  --type-code-line-height: 17px;
   --font-system:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
     sans-serif;

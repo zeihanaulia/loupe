@@ -73,6 +73,23 @@ test("opens, edits and saves a .mermaid source as an .mmd copy", async ({ page }
   await expect(page.getByLabel("Mermaid source")).toHaveValue(edited);
 });
 
+test("HTML5 drop opens Mermaid files in the browser fallback and sets read-only state", async ({ page }) => {
+  await bootSeeded(page);
+  await page.evaluate(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["graph TD\n A[Drop] --> B[Edit]\n"], "dropped.mmd", { type: "text/plain" }));
+    document.querySelector(".app")!.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer, bubbles: true }));
+  });
+  await expect(page.getByLabel("Mermaid source")).toHaveValue("graph TD\n A[Drop] --> B[Edit]\n");
+  await expect(page.locator('[data-engine="mermaid"]')).toHaveAttribute("data-readonly", "false");
+  await page.evaluate(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["<svg xmlns='http://www.w3.org/2000/svg'></svg>"], "shape.svg", { type: "image/svg+xml" }));
+    document.querySelector(".app")!.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer, bubbles: true }));
+  });
+  await expect(page.locator(".tab")).toHaveCount(1);
+});
+
 test("saves a Mermaid copy in its own format and refuses cross-format destinations", async ({ page }) => {
   await bootSeeded(page);
   await page.evaluate((text) => {

@@ -1,6 +1,7 @@
 import { isTauri, platform } from "./platform";
 import { openPaths } from "./actions";
 import { loadScene } from "./excalidrawIO";
+import { editableTabForDoc, useWorkspace } from "../store/workspace";
 import { useDocuments } from "../store/documents";
 
 /**
@@ -14,7 +15,9 @@ import { useDocuments } from "../store/documents";
  * absent and this function does nothing.
  */
 export async function runNativeSmokeHook(): Promise<void> {
-  if (!isTauri) return;
+  // Test hook: never active in release builds. In `tauri dev` it drives the
+  // real pipeline through the document's actual editable tab — no guard bypass.
+  if (!isTauri || !import.meta.env.DEV) return;
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     const target = await invoke<string | null>("smoke_save_target");
@@ -28,7 +31,10 @@ export async function runNativeSmokeHook(): Promise<void> {
     const doc = Object.values(before.docs).find((d) => d.path === path);
     if (!doc) return;
 
-    // Mutate the scene through the same change pipeline real edits use.
+    // Mutate the scene through the same change pipeline real edits use —
+    // via the document's current editable tab, so the store guard applies.
+    const editableTabId = editableTabForDoc(useWorkspace.getState().tabs, doc.id);
+    if (!editableTabId) return;
     const raw = JSON.parse(doc.json) as {
       type: string;
       version: number;
@@ -42,7 +48,7 @@ export async function runNativeSmokeHook(): Promise<void> {
     const scene = loadScene(JSON.stringify(raw));
 
     useDocuments.getState().applyChange(doc.id, {
-      viewId: "smoke",
+      viewId: `view_${editableTabId}`,
       elements: scene.elements,
       appState: scene.appState,
       files: scene.files,

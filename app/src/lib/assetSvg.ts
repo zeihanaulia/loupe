@@ -38,7 +38,10 @@ export function sanitizeAssetSvg(source: string): string {
       }
     }
   }
-  const clean = DOMPurify.sanitize(source, {
+  // Sanitize the DOM-validated serialization, not the raw input, so both
+  // passes see identical markup (no parser-differential surface).
+  const serialized = new XMLSerializer().serializeToString(root);
+  const clean = DOMPurify.sanitize(serialized, {
     USE_PROFILES: { svg: true, svgFilters: false },
     FORBID_TAGS: [...FORBIDDEN_ELEMENTS],
     FORBID_ATTR: ["style"],

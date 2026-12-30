@@ -36,7 +36,7 @@
     "fileAssociations": [
       {
         "name": "Excalidraw Drawing",
-        "role": "Viewer",
+        "role": "Editor",
         "ext": ["excalidraw"]
       },
       {

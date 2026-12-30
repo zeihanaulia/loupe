@@ -278,15 +278,9 @@ export const tauriPlatform: LoupePlatform = {
     return un;
   },
   pendingFiles: () => tauri<string[]>("pending_files"),
-  async draftSave(key, contents) {
-    const { writeTextFile, BaseDirectory } = await import(
-      "@tauri-apps/plugin-fs"
-    );
-    await writeTextFile(`${key.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`, contents, {
-      baseDir: BaseDirectory.AppData,
-      create: true,
-    });
-  },
+  // Atomicity: drafts go through the Rust command (temp + fsync + rename),
+  // matching document saves, so a crash mid-write cannot truncate the draft.
+  draftSave: (key, contents) => tauri<void>("draft_save", { key, contents }),
   async draftLoad(key) {
     const { readTextFile, BaseDirectory } = await import(
       "@tauri-apps/plugin-fs"
@@ -300,16 +294,7 @@ export const tauriPlatform: LoupePlatform = {
       return null;
     }
   },
-  async draftDelete(key) {
-    const { remove, BaseDirectory } = await import("@tauri-apps/plugin-fs");
-    try {
-      await remove(`${key.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`, {
-        baseDir: BaseDirectory.AppData,
-      });
-    } catch {
-      /* already gone */
-    }
-  },
+  draftDelete: (key) => tauri<void>("draft_delete", { key }),
 };
 
 export const platform: LoupePlatform = isTauri ? tauriPlatform : browserPlatform;

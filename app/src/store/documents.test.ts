@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDocuments } from "./documents";
-import { useWorkspace } from "./workspace";
+import { editableTabForDoc, useWorkspace } from "./workspace";
 import { platform } from "../lib/platform";
 import { usePrompt } from "./promptStore";
 import { loadScene } from "../lib/excalidrawIO";
@@ -95,6 +95,10 @@ describe("documents — opening files (acceptance: double-click opens)", () => {
   });
 });
 
+/** Real callers always use their registered editable tab; tests must too. */
+const editableViewId = (docId: string) =>
+  `view_${editableTabForDoc(useWorkspace.getState().tabs, docId)}`;
+
 describe("documents — editing & saving (acceptance: save, integrity)", () => {
   it("marks the document dirty after a change and clean after save", async () => {
     seed("/docs/a.excalidraw");
@@ -106,7 +110,7 @@ describe("documents — editing & saving (acceptance: save, integrity)", () => {
     edited.elements[0].x = 555;
     const scene = loadScene(JSON.stringify(edited));
     useDocuments.getState().applyChange(docId, {
-      viewId: "view_test",
+      viewId: editableViewId(docId),
       elements: scene.elements,
       appState: scene.appState,
       files: scene.files,
@@ -134,7 +138,7 @@ describe("documents — editing & saving (acceptance: save, integrity)", () => {
 
     const sceneA = loadScene(sampleJson({ rectX: 777 }));
     useDocuments.getState().applyChange(a.docId, {
-      viewId: "v1",
+      viewId: editableViewId(a.docId),
       elements: sceneA.elements,
       appState: sceneA.appState,
       files: sceneA.files,
@@ -156,7 +160,7 @@ describe("documents — editing & saving (acceptance: save, integrity)", () => {
     // same VALUES, different key order than restore()'s output (the exact
     // regression that made freshly opened docs flip to "Unsaved changes")
     useDocuments.getState().applyChange(docId, {
-      viewId: "view_test",
+      viewId: editableViewId(docId),
       elements: doc.elements,
       appState: {
         viewBackgroundColor: doc.appState.viewBackgroundColor!,
@@ -178,7 +182,7 @@ describe("documents — editing & saving (acceptance: save, integrity)", () => {
     const doc = useDocuments.getState().docs[docId];
     // same elements, different (non-persisted) appState — like a zoom change
     useDocuments.getState().applyChange(docId, {
-      viewId: "view_test",
+      viewId: editableViewId(docId),
       elements: doc.elements,
       appState: { ...doc.appState, zoom: 2 as never },
       files: doc.files,
@@ -243,7 +247,7 @@ describe("documents — unsaved-change confirmation & drafts", () => {
     const { docId } = await useDocuments.getState().openPath("/docs/a.excalidraw");
     const scene = loadScene(sampleJson({ rectX: 42 }));
     useDocuments.getState().applyChange(docId, {
-      viewId: "v",
+      viewId: editableViewId(docId),
       elements: scene.elements,
       appState: scene.appState,
       files: scene.files,
@@ -263,7 +267,7 @@ describe("documents — unsaved-change confirmation & drafts", () => {
     const { docId } = await useDocuments.getState().openPath("/docs/a.excalidraw");
     const scene = loadScene(sampleJson({ rectX: 42 }));
     useDocuments.getState().applyChange(docId, {
-      viewId: "v",
+      viewId: editableViewId(docId),
       elements: scene.elements,
       appState: scene.appState,
       files: scene.files,
@@ -280,7 +284,7 @@ describe("documents — unsaved-change confirmation & drafts", () => {
     const { docId } = await useDocuments.getState().openPath("/docs/a.excalidraw");
     const scene = loadScene(sampleJson({ rectX: 9 }));
     useDocuments.getState().applyChange(docId, {
-      viewId: "v",
+      viewId: editableViewId(docId),
       elements: scene.elements,
       appState: scene.appState,
       files: scene.files,
@@ -298,7 +302,7 @@ describe("documents — unsaved-change confirmation & drafts", () => {
     const { docId } = await useDocuments.getState().openPath("/docs/a.excalidraw");
     const scene = loadScene(sampleJson({ rectX: 31337 }));
     useDocuments.getState().applyChange(docId, {
-      viewId: "v",
+      viewId: editableViewId(docId),
       elements: scene.elements,
       appState: scene.appState,
       files: scene.files,

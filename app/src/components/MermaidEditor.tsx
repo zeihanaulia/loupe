@@ -45,6 +45,7 @@ export function MermaidEditor({ tabId, docId, visible }: Props) {
       className={`pane mermaid-pane${visible ? " active" : ""}`}
       data-tab={tabId}
       data-engine="mermaid"
+      data-readonly={!editable}
     >
       <label className="mermaid-label" htmlFor={`mermaid-${tabId}`}>
         Mermaid source{editable ? "" : " — Read only"}

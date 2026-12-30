@@ -40,16 +40,74 @@ struct FileInfo {
 /* File commands                                                       */
 /* ------------------------------------------------------------------ */
 
+/// Refuse to buffer absurdly large files before text validation happens in
+/// the frontend (document formats cap at a few MB; this only prevents an
+/// accidental multi-GB read from exhausting memory).
+const MAX_READ_BYTES: u64 = 64 * 1024 * 1024;
+
 #[tauri::command]
 fn read_text(path: String) -> Result<String, String> {
+    let size = std::fs::metadata(&path)
+        .map_err(|e| format!("Cannot read {path}: {e}"))?
+        .len();
+    if size > MAX_READ_BYTES {
+        return Err(format!(
+            "{path} exceeds the {MAX_READ_BYTES}-byte read limit."
+        ));
+    }
     std::fs::read_to_string(&path).map_err(|e| format!("Cannot read {path}: {e}"))
+}
+
+/// Crash-recovery drafts must survive a crash DURING their own write, so they
+/// go through the same temp+fsync+rename path as documents. `key` is the
+/// frontend's draft key; the flattened file name matches plugin-fs reads.
+fn draft_file_name(key: &str) -> String {
+    let flattened: String = key
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("{flattened}.json")
+}
+
+fn write_draft(base: &std::path::Path, key: &str, contents: &str) -> Result<(), String> {
+    write_atomic(&base.join(draft_file_name(key)), contents.as_bytes())
+}
+
+#[tauri::command]
+fn draft_save(app: AppHandle, key: String, contents: String) -> Result<(), String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Cannot resolve app data dir: {e}"))?;
+    write_draft(&dir, &key, &contents)
+}
+
+#[tauri::command]
+fn draft_delete(app: AppHandle, key: String) -> Result<(), String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Cannot resolve app data dir: {e}"))?;
+    match std::fs::remove_file(dir.join(draft_file_name(&key))) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("Cannot delete draft: {e}")),
+    }
 }
 
 /// Atomic write: temp file in the same directory + fsync + rename, so a
 /// crash mid-write can never truncate the original document.
 fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
-    let dir = path.parent().ok_or_else(|| "Invalid file path".to_string())?;
+    let dir = path
+        .parent()
+        .ok_or_else(|| "Invalid file path".to_string())?;
     let file_name = path
         .file_name()
         .ok_or_else(|| "Invalid file path".to_string())?
@@ -137,7 +195,10 @@ fn is_supported_document(path: &str) -> bool {
 /// Deliver opened files: queue them while the frontend is still booting,
 /// emit `file-opened` once it is listening.
 fn deliver(app: &AppHandle, paths: Vec<String>) {
-    let files: Vec<String> = paths.into_iter().filter(|p| is_supported_document(p)).collect();
+    let files: Vec<String> = paths
+        .into_iter()
+        .filter(|p| is_supported_document(p))
+        .collect();
     if files.is_empty() {
         return;
     }
@@ -193,16 +254,16 @@ fn set_appearance_mode(app: AppHandle, mode: String) -> Result<(), String> {
         *current = mode;
     }
     let menu = build_menu(&app).map_err(|e| e.to_string())?;
-    app.set_menu(menu)
-        .map_err(|e| e.to_string())
-        .map(|_| ())
+    app.set_menu(menu).map_err(|e| e.to_string()).map(|_| ())
 }
 
 /// Smoke-test hook (scripts/native-smoke.sh): returns the file path to
 /// open+edit+save when `LOUPE_SMOKE_SAVE` is set, `None` otherwise.
 #[tauri::command]
 fn smoke_save_target() -> Option<String> {
-    std::env::var("LOUPE_SMOKE_SAVE").ok().filter(|s| !s.is_empty())
+    std::env::var("LOUPE_SMOKE_SAVE")
+        .ok()
+        .filter(|s| !s.is_empty())
 }
 
 #[tauri::command]
@@ -227,17 +288,21 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
     let open = MenuItem::with_id(app, "open", "Open…", true, Some("CmdOrCtrl+O"))?;
     let save = MenuItem::with_id(app, "save", "Save", true, Some("CmdOrCtrl+S"))?;
-    let save_as =
-        MenuItem::with_id(app, "save-as", "Save As…", true, Some("Shift+CmdOrCtrl+S"))?;
+    let save_as = MenuItem::with_id(app, "save-as", "Save As…", true, Some("Shift+CmdOrCtrl+S"))?;
     let import_svg = MenuItem::with_id(app, "import-svg-asset", "Import SVG…", true, None::<&str>)?;
-    let close_tab =
-        MenuItem::with_id(app, "close-tab", "Close Tab", true, Some("CmdOrCtrl+W"))?;
+    let close_tab = MenuItem::with_id(app, "close-tab", "Close Tab", true, Some("CmdOrCtrl+W"))?;
 
     // Open Recent (empty state shows a disabled placeholder)
     let mut recent_items: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = Vec::new();
     let placeholder: MenuItem<Wry>;
     if recent_paths.is_empty() {
-        placeholder = MenuItem::with_id(app, "recent-empty", "No Recent Documents", false, None::<&str>)?;
+        placeholder = MenuItem::with_id(
+            app,
+            "recent-empty",
+            "No Recent Documents",
+            false,
+            None::<&str>,
+        )?;
         recent_items.push(&placeholder);
     }
     let recent_owned: Vec<MenuItem<Wry>> = recent_paths
@@ -282,7 +347,16 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         app,
         "Edit",
         true,
-        &[&undo, &redo, &PredefinedMenuItem::separator(app)?, &cut, &copy, &paste, &PredefinedMenuItem::separator(app)?, &select_all],
+        &[
+            &undo,
+            &redo,
+            &PredefinedMenuItem::separator(app)?,
+            &cut,
+            &copy,
+            &paste,
+            &PredefinedMenuItem::separator(app)?,
+            &select_all,
+        ],
     )?;
 
     let split_h = MenuItem::with_id(
@@ -299,10 +373,20 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         true,
         Some("Shift+CmdOrCtrl+\\"),
     )?;
-    let next_tab =
-        MenuItem::with_id(app, "next-tab", "Next Tab", true, Some("Alt+CmdOrCtrl+Right"))?;
-    let prev_tab =
-        MenuItem::with_id(app, "prev-tab", "Previous Tab", true, Some("Alt+CmdOrCtrl+Left"))?;
+    let next_tab = MenuItem::with_id(
+        app,
+        "next-tab",
+        "Next Tab",
+        true,
+        Some("Alt+CmdOrCtrl+Right"),
+    )?;
+    let prev_tab = MenuItem::with_id(
+        app,
+        "prev-tab",
+        "Previous Tab",
+        true,
+        Some("Alt+CmdOrCtrl+Left"),
+    )?;
     let toggle_inspector = MenuItem::with_id(
         app,
         "toggle-inspector",
@@ -370,7 +454,13 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         app,
         "Loupe",
         true,
-        &[&hide, &hide_others, &show_all, &PredefinedMenuItem::separator(app)?, &quit],
+        &[
+            &hide,
+            &hide_others,
+            &show_all,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
     )?;
 
     let minimize = PredefinedMenuItem::minimize(app, Some("Minimize"))?;
@@ -380,7 +470,12 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         app,
         "Window",
         true,
-        &[&minimize, &zoom, &PredefinedMenuItem::separator(app)?, &close_window],
+        &[
+            &minimize,
+            &zoom,
+            &PredefinedMenuItem::separator(app)?,
+            &close_window,
+        ],
     )?;
 
     let menu = Menu::with_items(
@@ -407,11 +502,13 @@ pub fn run() {
                 .skip(1)
                 .filter(|a| is_supported_document(a))
                 .collect();
-            deliver(&app.clone().into(), files);
+            deliver(app, files);
         }))
         .manage(NativeState::default())
         .invoke_handler(tauri::generate_handler![
             read_text,
+            draft_save,
+            draft_delete,
             save_text_atomic,
             save_bytes_b64,
             file_info,
@@ -433,7 +530,10 @@ pub fn run() {
         })
         .setup(|app| {
             // Cold launch: files passed as CLI args (mainly Windows/Linux).
-            let argv_files: Vec<String> = std::env::args().skip(1).filter(|a| is_supported_document(a)).collect();
+            let argv_files: Vec<String> = std::env::args()
+                .skip(1)
+                .filter(|a| is_supported_document(a))
+                .collect();
             if !argv_files.is_empty() {
                 let handle = app.handle().clone();
                 deliver(&handle, argv_files);
@@ -467,30 +567,89 @@ mod tests {
     use super::*;
 
     #[test]
+    fn draft_writes_are_atomic_and_key_flattening_matches_the_frontend() {
+        let dir = scratch("drafts");
+        assert_eq!(
+            draft_file_name("/docs/a.excalidraw"),
+            "_docs_a.excalidraw.json"
+        );
+        write_draft(&dir, "/docs/a.excalidraw", "{\"v\":2}").unwrap();
+        let written = dir.join("_docs_a.excalidraw.json");
+        assert_eq!(std::fs::read_to_string(&written).unwrap(), "{\"v\":2}");
+        let entries: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(
+            entries.len(),
+            1,
+            "no temp leftovers after atomic draft write"
+        );
+        // Overwrite keeps exactly one file (rename replaces, no duplicate).
+        write_draft(&dir, "/docs/a.excalidraw", "{\"v\":3}").unwrap();
+        assert_eq!(std::fs::read_to_string(&written).unwrap(), "{\"v\":3}");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn supported_document_paths_include_mermaid_and_excalidraw_only() {
-        for path in ["/docs/diagram.excalidraw", "/docs/diagram.MMD", "/docs/diagram.MERMAID"] {
+        for path in [
+            "/docs/diagram.excalidraw",
+            "/docs/diagram.MMD",
+            "/docs/diagram.MERMAID",
+        ] {
             assert!(is_supported_document(path), "{path}");
         }
-        for path in ["/docs/diagram.svg", "/docs/diagram.mmd.txt", "/docs/.mmd-backup"] {
+        for path in [
+            "/docs/diagram.svg",
+            "/docs/diagram.mmd.txt",
+            "/docs/.mmd-backup",
+        ] {
             assert!(!is_supported_document(path), "{path}");
         }
     }
 
     #[test]
+    fn read_text_rejects_files_above_the_size_limit() {
+        let dir = scratch("read-limit");
+        let path = dir.join("huge.mmd");
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_len(64 * 1024 * 1024 + 1).unwrap();
+        drop(file);
+        let result = read_text(path.display().to_string());
+        assert!(
+            result.is_err(),
+            "oversized read must be refused before buffering"
+        );
+        let small = dir.join("small.mmd");
+        std::fs::write(&small, "graph TD\nA --> B\n").unwrap();
+        assert_eq!(
+            read_text(small.display().to_string()).unwrap(),
+            "graph TD\nA --> B\n"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn bundle_registers_mermaid_and_excalidraw() {
-        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let associations = config["bundle"]["fileAssociations"].as_array().unwrap();
         for extension in ["mmd", "mermaid", "excalidraw"] {
-            assert!(associations.iter().any(|item| item["ext"].as_array().unwrap()
-                .iter().any(|value| value.as_str() == Some(extension))), "{extension}");
+            assert!(
+                associations.iter().any(|item| item["ext"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|value| value.as_str() == Some(extension))),
+                "{extension}"
+            );
         }
     }
 
     fn scratch(tag: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "loupe-test-{tag}-{}",
-            std::process::id()
-        ));
+        let dir = std::env::temp_dir().join(format!("loupe-test-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -547,7 +706,9 @@ mod tests {
         let path = dir.join("doc.excalidraw");
         save_text_atomic(path.display().to_string(), "12345".into()).unwrap();
 
-        let info = file_info(path.display().to_string()).unwrap().expect("info");
+        let info = file_info(path.display().to_string())
+            .unwrap()
+            .expect("info");
         assert_eq!(info.size, 5);
         assert!(info.mtime_ms > 0);
 

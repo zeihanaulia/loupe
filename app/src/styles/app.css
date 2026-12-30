@@ -536,7 +536,7 @@ body {
   color: var(--label-primary);
   font-family: var(--font-mono);
   font-size: var(--type-code);
-  line-height: 17px;
+  line-height: var(--type-code-line-height);
 }
 
 .mermaid-source:focus-visible {

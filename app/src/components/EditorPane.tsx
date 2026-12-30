@@ -98,12 +98,10 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
   const theme = useAppearance((s) => s.effective);
   const appearance = useAppearance();
 
-  // Register this pane so the Inspector can drive it (updateScene).
-  useEffect(() => {
-    if (!apiRef.current) return;
-    registerPane(viewId, apiRef.current);
-    return () => unregisterPane(viewId);
-  }, [viewId]);
+  // Registration happens in the excalidrawAPI callback (the API arrives
+  // asynchronously). Cleanup must be unconditional: without it every closed
+  // tab leaks its registry entry — and the Excalidraw API it holds.
+  useEffect(() => () => unregisterPane(viewId), [viewId]);
 
   // Keyboard-first mind map editing (DESIGN-SYSTEM §6.8): Tab = child,
   // Enter = sibling, Delete = branch — captured on document so they beat

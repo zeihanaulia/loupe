@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDocuments } from "./documents";
-import { useWorkspace } from "./workspace";
+import { editableTabForDoc, useWorkspace } from "./workspace";
 import { platform } from "../lib/platform";
 import { loadScene } from "../lib/excalidrawIO";
 import { sampleJson } from "../test/fixtures";
@@ -9,6 +9,10 @@ import { usePrompt } from "./promptStore";
 const path = "/phase0/fixture.excalidraw";
 const readFixture = () =>
   (JSON.parse(localStorage.getItem("loupe.fs") ?? "{}") as Record<string, string>)[path];
+
+/** Real callers always use their registered editable tab; tests must too. */
+const editableViewId = (docId: string) =>
+  `view_${editableTabForDoc(useWorkspace.getState().tabs, docId)}`;
 
 beforeEach(() => {
   localStorage.clear();
@@ -128,6 +132,24 @@ describe("Phase 0 document integrity in the browser fake filesystem", () => {
     expect(readFixture()).toBe(original);
   });
 
+  it("rejects scene changes from unknown or non-editable view ids (fail closed)", async () => {
+    platform.__seed!(path, sampleJson());
+    const { docId } = await useDocuments.getState().openPath(path);
+    const edited = structuredClone(JSON.parse(sampleJson()));
+    edited.elements[0].x = 555;
+    const scene = loadScene(JSON.stringify(edited));
+    const store = useDocuments.getState();
+    const change = { elements: scene.elements, appState: scene.appState, files: scene.files };
+    expect(store.applyChange(docId, { viewId: "smoke", ...change })).toBe(false);
+    expect(store.applyChange(docId, { viewId: "view_tab_unknown", ...change })).toBe(false);
+    expect(useDocuments.getState().docs[docId].dirty).toBe(false);
+    useWorkspace.getState().split("horizontal");
+    const primary = Object.values(useWorkspace.getState().tabs)[0].id;
+    const secondary = Object.values(useWorkspace.getState().tabs).find((tab) => tab.id !== primary)!.id;
+    expect(store.applyChange(docId, { viewId: `view_${secondary}`, ...change })).toBe(false);
+    expect(store.applyChange(docId, { viewId: `view_${primary}`, ...change })).toBe(true);
+  });
+
   it("rejects edits from a read-only secondary view without losing the primary edit", async () => {
     platform.__seed!(path, sampleJson());
     const { docId } = await useDocuments.getState().openPath(path);
@@ -177,21 +199,49 @@ describe("Phase 0 document integrity in the browser fake filesystem", () => {
     expect(readFixture()).toBe(original);
   });
 
-  it("preserves an unsupported recovery draft and refuses to open over it", async () => {
+  it("asks before discarding an unreadable draft: preserved on cancel, opens disk on consent", async () => {
     platform.__seed!(path, sampleJson());
     const draft = JSON.stringify({ ...JSON.parse(sampleJson()), version: 99999 });
     await platform.draftSave(path, draft);
-    const result = await useDocuments.getState().openPath(path);
-    expect(result.error).toContain("preserved");
+    // Decline: fail closed, draft preserved, file not opened.
+    const declining = useDocuments.getState().openPath(path);
+    await vi.waitFor(() => expect(usePrompt.getState().confirmMessage).toContain("could not be read"));
+    usePrompt.getState().resolveConfirm(false);
+    const declined = await declining;
+    expect(declined.error).toContain("preserved");
     expect(await platform.draftLoad(path)).toBe(draft);
     expect(Object.keys(useDocuments.getState().docs)).toHaveLength(0);
+    // Accept: open the real file from disk, drop the unreadable draft.
+    const accepting = useDocuments.getState().openPath(path);
+    await vi.waitFor(() => expect(usePrompt.getState().confirmMessage).toContain("could not be read"));
+    usePrompt.getState().resolveConfirm(true);
+    const accepted = await accepting;
+    expect(accepted.error).toBeUndefined();
+    const opened = useDocuments.getState().docs[accepted.docId];
+    expect(opened.dirty).toBe(false);
+    expect(opened.elements[0].x).toBe(10);
+    expect(await platform.draftLoad(path)).toBeNull();
+  });
+
+  it("removes the superseded draft at the old path after Save As", async () => {
+    platform.__seed!(path, sampleJson());
+    const { docId } = await useDocuments.getState().openPath(path);
+    const store = useDocuments.getState();
+    store.applyChange(docId, {
+      viewId: editableViewId(docId),
+      ...loadScene(sampleJson({ rectX: 42 })),
+    });
+    store.flush(docId);
+    await vi.waitFor(async () => expect(await platform.draftLoad(path)).toBeTruthy());
+    expect(await store.saveAs(docId, "/phase0/copy.excalidraw")).toBe(true);
+    expect(await platform.draftLoad(path)).toBeNull();
   });
 
   it("preserves newer edits made while an earlier save is in flight", async () => {
     platform.__seed!(path, sampleJson());
     const { docId } = await useDocuments.getState().openPath(path);
     const first = loadScene(sampleJson({ rectX: 111 }));
-    useDocuments.getState().applyChange(docId, { viewId: "left", ...first });
+    useDocuments.getState().applyChange(docId, { viewId: editableViewId(docId), ...first });
     useDocuments.getState().flush(docId);
     let release!: () => void;
     let started!: () => void;
@@ -204,7 +254,7 @@ describe("Phase 0 document integrity in the browser fake filesystem", () => {
     const save = useDocuments.getState().save(docId);
     await writing;
     const newer = loadScene(sampleJson({ rectX: 222 }));
-    useDocuments.getState().applyChange(docId, { viewId: "left", ...newer });
+    useDocuments.getState().applyChange(docId, { viewId: editableViewId(docId), ...newer });
     useDocuments.getState().flush(docId);
     release();
     expect(await save).toBe(true);
@@ -216,7 +266,7 @@ describe("Phase 0 document integrity in the browser fake filesystem", () => {
   it("keeps a tab open when a newer edit arrives during close-and-save", async () => {
     platform.__seed!(path, sampleJson());
     const { docId } = await useDocuments.getState().openPath(path);
-    useDocuments.getState().applyChange(docId, { viewId: "left", ...loadScene(sampleJson({ rectX: 111 })) });
+    useDocuments.getState().applyChange(docId, { viewId: editableViewId(docId), ...loadScene(sampleJson({ rectX: 111 })) });
     useDocuments.getState().flush(docId);
     const confirm = vi.spyOn(usePrompt.getState(), "askConfirm").mockResolvedValue(true);
     let release!: () => void;
@@ -229,7 +279,7 @@ describe("Phase 0 document integrity in the browser fake filesystem", () => {
     });
     const close = useDocuments.getState().closeDoc(docId);
     await writing;
-    useDocuments.getState().applyChange(docId, { viewId: "left", ...loadScene(sampleJson({ rectX: 222 })) });
+    useDocuments.getState().applyChange(docId, { viewId: editableViewId(docId), ...loadScene(sampleJson({ rectX: 222 })) });
     release();
     await close;
     expect(useDocuments.getState().docs[docId]?.elements[0].x).toBe(222);
@@ -241,7 +291,7 @@ describe("Phase 0 document integrity in the browser fake filesystem", () => {
   it("preserves newer edits while Save As writes an older snapshot", async () => {
     platform.__seed!(path, sampleJson());
     const { docId } = await useDocuments.getState().openPath(path);
-    useDocuments.getState().applyChange(docId, { viewId: "left", ...loadScene(sampleJson({ rectX: 111 })) });
+    useDocuments.getState().applyChange(docId, { viewId: editableViewId(docId), ...loadScene(sampleJson({ rectX: 111 })) });
     useDocuments.getState().flush(docId);
     let release!: () => void;
     let started!: () => void;
@@ -253,7 +303,7 @@ describe("Phase 0 document integrity in the browser fake filesystem", () => {
     });
     const save = useDocuments.getState().saveAs(docId, "/phase0/copy.excalidraw");
     await writing;
-    useDocuments.getState().applyChange(docId, { viewId: "left", ...loadScene(sampleJson({ rectX: 222 })) });
+    useDocuments.getState().applyChange(docId, { viewId: editableViewId(docId), ...loadScene(sampleJson({ rectX: 222 })) });
     useDocuments.getState().flush(docId);
     release();
     expect(await save).toBe(true);
@@ -265,7 +315,7 @@ describe("Phase 0 document integrity in the browser fake filesystem", () => {
   it("serializes overlapping saves so an older write cannot finish last", async () => {
     platform.__seed!(path, sampleJson());
     const { docId } = await useDocuments.getState().openPath(path);
-    const input = (x: number) => ({ viewId: "left", ...loadScene(sampleJson({ rectX: x })) });
+    const input = (x: number) => ({ viewId: editableViewId(docId), ...loadScene(sampleJson({ rectX: x })) });
     useDocuments.getState().applyChange(docId, input(111));
     useDocuments.getState().flush(docId);
     let release!: () => void;
