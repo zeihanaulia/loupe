@@ -46,6 +46,117 @@ async function clickElementCenter(page: import("@playwright/test").Page, type: s
   await page.mouse.click(point.x, point.y);
 }
 
+test("quick connect binds two embedded shapes and saves the arrow", async ({ page }) => {
+  await openScene(page);
+  const pane = page.locator(".pane.active");
+  await page.getByRole("button", { name: "Insert Database" }).dragTo(pane, { targetPosition: { x: 250, y: 350 } });
+  await page.getByRole("button", { name: "Insert Server", exact: true }).dragTo(pane, { targetPosition: { x: 600, y: 350 } });
+  await expect.poll(() => page.evaluate(() => window.__loupe!.__state().docs[0].elements)).toBe(3);
+  const scene = await page.evaluate(async () => {
+    const path = "/src/lib/paneRegistry.ts";
+    const { paneRegistry } = await import(/* @vite-ignore */ path);
+    const tab = document.querySelector<HTMLElement>(".pane.active")!.dataset.tab!;
+    const api = paneRegistry.get(`view_${tab}`)!.api;
+    const images = api.getSceneElements().filter((element: { type: string }) => element.type === "image");
+    const state = api.getAppState();
+    const screen = (el: (typeof images)[number]) => ({
+      x: (el.x + el.width / 2 + state.scrollX) * state.zoom.value + state.offsetLeft,
+      y: (el.y + el.height / 2 + state.scrollY) * state.zoom.value + state.offsetTop,
+    });
+    return { source: screen(images[0]), target: screen(images[1]), sourceId: images[0].id, targetId: images[1].id, targetX: images[1].x };
+  });
+  await page.mouse.click(scene.source.x, scene.source.y);
+  const handle = page.getByRole("button", { name: "Connect right" });
+  await expect(handle).toBeVisible();
+  const rect = (await handle.boundingBox())!;
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(scene.target.x, scene.target.y, { steps: 12 });
+  await page.mouse.up();
+  await page.getByTitle("Save (⌘S)").click();
+  await expect.poll(async () => {
+    const contents = await readFs(page, "/docs/alpha.excalidraw");
+    const elements = contents ? JSON.parse(contents).elements : [];
+    return elements.some((element: { type: string; startBinding?: { elementId: string }; endBinding?: { elementId: string } }) =>
+      element.type === "arrow" && element.startBinding?.elementId === scene.sourceId && element.endBinding?.elementId === scene.targetId);
+  }).toBe(true);
+  const arrowBeforeMove = await page.evaluate(async () => {
+    const path = "/src/lib/paneRegistry.ts";
+    const { paneRegistry } = await import(/* @vite-ignore */ path);
+    const tab = document.querySelector<HTMLElement>(".pane.active")!.dataset.tab!;
+    const arrow = paneRegistry.get(`view_${tab}`)!.api.getSceneElements().find((element: { type: string }) => element.type === "arrow")!;
+    return JSON.stringify({ x: arrow.x, y: arrow.y, points: arrow.points });
+  });
+  await page.mouse.move(scene.target.x, scene.target.y);
+  await page.mouse.down();
+  await page.mouse.move(scene.target.x + 80, scene.target.y + 50, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(async () => {
+    const path = "/src/lib/paneRegistry.ts";
+    const { paneRegistry } = await import(/* @vite-ignore */ path);
+    const tab = document.querySelector<HTMLElement>(".pane.active")!.dataset.tab!;
+    const arrow = paneRegistry.get(`view_${tab}`)!.api.getSceneElements().find((element: { type: string }) => element.type === "arrow")!;
+    return JSON.stringify({ x: arrow.x, y: arrow.y, points: arrow.points });
+  })).not.toBe(arrowBeforeMove);
+  await page.getByTitle("Save (⌘S)").click();
+  await expect.poll(async () => {
+    const contents = await readFs(page, "/docs/alpha.excalidraw");
+    const elements = contents ? JSON.parse(contents).elements : [];
+    return elements.some((element: { id: string; x: number }) => element.id === scene.targetId && element.x > scene.targetX + 40) &&
+      elements.some((element: { type: string; startBinding?: { elementId: string }; endBinding?: { elementId: string } }) =>
+        element.type === "arrow" && element.startBinding?.elementId === scene.sourceId && element.endBinding?.elementId === scene.targetId);
+  }).toBe(true);
+  await page.getByRole("button", { name: "Close alpha.excalidraw" }).click();
+  await expect(page.locator(".tab")).toHaveCount(0);
+  await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
+  await expect.poll(() => page.evaluate(() => window.__loupe!.__state().docs[0]?.elements)).toBe(4);
+});
+
+test("quick connect supports keyboard and undo without modifying shapes", async ({ page }) => {
+  await openScene(page);
+  const pane = page.locator(".pane.active");
+  await page.getByRole("button", { name: "Insert Database" }).dragTo(pane, { targetPosition: { x: 250, y: 350 } });
+  await page.getByRole("button", { name: "Insert Server", exact: true }).dragTo(pane, { targetPosition: { x: 600, y: 350 } });
+  const box = (await pane.boundingBox())!;
+  await page.mouse.click(box.x + 250, box.y + 350);
+  const handle = page.getByRole("button", { name: "Connect right" });
+  await expect(handle).toBeVisible();
+  await handle.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => window.__loupe!.__state().docs[0].elements)).toBe(4);
+  await page.keyboard.press("Meta+z");
+  await expect.poll(() => page.evaluate(async () => {
+    const path = "/src/lib/paneRegistry.ts";
+    const { paneRegistry } = await import(/* @vite-ignore */ path);
+    const tab = document.querySelector<HTMLElement>(".pane.active")!.dataset.tab!;
+    return paneRegistry.get(`view_${tab}`)!.api.getSceneElements().filter((element: { type: string }) => element.type === "arrow").length;
+  })).toBe(0);
+  await page.keyboard.press("Meta+Shift+z");
+  await expect.poll(() => page.evaluate(async () => {
+    const path = "/src/lib/paneRegistry.ts";
+    const { paneRegistry } = await import(/* @vite-ignore */ path);
+    const tab = document.querySelector<HTMLElement>(".pane.active")!.dataset.tab!;
+    const arrow = paneRegistry.get(`view_${tab}`)!.api.getSceneElements().find((element: { type: string }) => element.type === "arrow");
+    return !!arrow?.startBinding && !!arrow?.endBinding;
+  })).toBe(true);
+});
+
+test("quick connect ignores drops outside the editable pane", async ({ page }) => {
+  await openScene(page);
+  const pane = page.locator(".pane.active");
+  await page.getByRole("button", { name: "Insert Database" }).dragTo(pane, { targetPosition: { x: 250, y: 350 } });
+  const box = (await pane.boundingBox())!;
+  await page.mouse.click(box.x + 250, box.y + 350);
+  const handle = page.getByRole("button", { name: "Connect left" });
+  await expect(handle).toBeVisible();
+  const start = (await handle.boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(50, 350, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.__loupe!.__state().docs[0].elements)).toBe(2);
+});
+
 test("moving an inserted arrow endpoint onto an embedded shape keeps the connector", async ({ page }) => {
   await openScene(page);
   await page.getByRole("button", { name: "Insert Database" }).dragTo(page.locator(".pane.active"), {

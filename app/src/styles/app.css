@@ -711,6 +711,26 @@ body {
      !important so it wins over Excalidraw's .theme--dark definition. */
   --theme-filter: none !important;
 }
+.quick-connect { position: absolute; pointer-events: none; z-index: 10; }
+.quick-connect-handle {
+  position: absolute;
+  width: var(--space-5);
+  height: var(--space-5);
+  padding: 0;
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-large);
+  background: var(--bg-primary);
+  color: var(--accent);
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+}
+.quick-connect-top { margin-top: calc(-1 * var(--space-4)); }
+.quick-connect-right { margin-left: var(--space-4); }
+.quick-connect-bottom { margin-top: var(--space-4); }
+.quick-connect-left { margin-left: calc(-1 * var(--space-4)); }
+.quick-connect-handle:hover, .quick-connect-handle:focus-visible { background: var(--accent); color: var(--accent-contrast); }
 
 /* ---------------- Mermaid source pane (§6.5.1, second engine) ------------ */
 

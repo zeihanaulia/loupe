@@ -181,6 +181,12 @@ Elevation only marks layers that are genuinely on top — never stack decorative
   Tauri's native file-drop handler intercepts HTML drops in WKWebView. A drop
   must target an editable Excalidraw pane; clicks and keyboard activation
   continue to insert a shape at the center.
+- **Quick connect:** when exactly one supported shape is selected in an
+  editable Excalidraw pane, directional controls appear immediately outside
+  its bounds. Dragging a control to another supported shape creates a real
+  editable, bound arrow in one undo step. Controls must follow zoom, pan and
+  selection, be keyboard accessible, and never appear in read-only views.
+  Unsupported element geometry must not produce a misleading control.
 - The toolbar wraps around the window controls (no permanent safe area); sidebar and tab toggles live in the **View** menu.
 - Window state (active/inactive) uses system-defined appearances.
 

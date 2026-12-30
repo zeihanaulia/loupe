@@ -3,6 +3,8 @@ import { CaptureUpdateAction, Excalidraw, MainMenu } from "@excalidraw/excalidra
 import type { ExcalidrawImperativeAPI, AppState } from "@excalidraw/excalidraw/types";
 import { reportPaneSelection, useInspector } from "../store/inspector";
 import { MindMapControls } from "./MindMapControls";
+import { QuickConnect, type ConnectAnchor } from "./QuickConnect";
+import { isConnectable } from "../lib/quickConnect";
 import { useContextMenu } from "../store/contextMenu";
 import { useAppearance, appearanceLabel } from "../store/appearance";
 import { registerPane, unregisterPane } from "../lib/paneRegistry";
@@ -94,6 +96,8 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
   const editable = useWorkspace((s) => editableTabForDoc(s.tabs, docId) === tabId);
   const applyChange = useDocuments((s) => s.applyChange);
   const apiRef = useRef<ExcalidrawImperativeAPI | null>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
+  const [connectAnchor, setConnectAnchor] = useState<ConnectAnchor | null>(null);
   const [resync, setResync] = useState(0);
   const theme = useAppearance((s) => s.effective);
   const appearance = useAppearance();
@@ -351,6 +355,7 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
 
   return (
     <div
+      ref={paneRef}
       className={`pane${visible ? " active" : ""}`}
       data-tab={tabId}
       data-readonly={!editable}
@@ -372,6 +377,17 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
           files: doc.files,
         }}
         onChange={(elements, appState, files) => {
+          const selected = elements.filter((element) => appState.selectedElementIds[element.id]);
+          const element = selected.length === 1 ? selected[0] : null;
+          const rect = paneRef.current?.getBoundingClientRect();
+          const next = active && editable && element && isConnectable(element) && rect ? {
+            id: element.id,
+            x: (element.x + appState.scrollX) * appState.zoom.value + appState.offsetLeft - rect.left,
+            y: (element.y + appState.scrollY) * appState.zoom.value + appState.offsetTop - rect.top,
+            width: element.width * appState.zoom.value,
+            height: element.height * appState.zoom.value,
+          } : null;
+          setConnectAnchor((prev) => JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
           if (editable) {
             applyChange(docId, {
               viewId,
@@ -418,6 +434,7 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
           </MainMenu.Item>
         </MainMenu>
       </Excalidraw>
+      {active && editable && <QuickConnect anchor={connectAnchor} apiRef={apiRef} />}
       <MindMapControls docId={docId} active={active && editable} apiRef={apiRef} />
     </div>
   );
