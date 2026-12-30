@@ -4,6 +4,10 @@ Branch: `feat/ui-parity-shell` · captured by `tests/e2e/ui-capture.spec.ts`
 at the same 12 states, Chromium 1280×800 (plus 1440×900 and 1920×1080 for
 the default editor state).
 
+Second pass: branch `feat/editor-ux-refinement` (same day) — its own
+before/after pairs (`main@a994aed` → this branch) are in §5 with the
+reviewed images in `before-editor-ux/` and `after-editor-ux/`.
+
 ## 0. Reference and limitations
 
 The owner supplied six diagrams.net screenshots. They are kept locally in
@@ -62,11 +66,11 @@ checklist in `docs/ui-parity.md`).
 | Overall canvas-first composition | **PARTIAL** | Same three areas, but Loupe adds a tab/status bar and its panels lack the reference's floating rounded treatment. |
 | Compact header | **PARTIAL** | Comparable height; action order, search and document controls differ. |
 | Floating top toolbar | **PARTIAL** | Centered engine dock, but more tools, different icons and active styling. |
-| Shapes sidebar | **PARTIAL** | Similar width and grouped shapes; Loupe uses larger labeled tiles, not the reference's dense grid. |
-| Libraries navigation/search | **PARTIAL** | Back, close, search and scrolling exist; reference uses grouped lists and a persistent bottom action. |
-| Library rows/thumbnails/toggles | **PARTIAL** | Bundled rows now show real thumbnails and right-aligned checkboxes; row density and native checkbox styling differ. Optional install disclosures increase row height. |
+| Shapes sidebar | **PARTIAL** | Refinement pass made it a dense five-column icon grid (24 pt previews, accessible names kept as labels/tooltips), matching the reference's density; width and grouped headers unchanged. |
+| Libraries navigation/search | **PARTIAL** | Back, close, search and scrolling exist; reference uses grouped lists and a persistent bottom action. Grouped Bundled/Optional headers with disclosure markers now exist; the bottom action stays absent because no real library import operation exists (no fake control). |
+| Library rows/thumbnails/toggles | **PARTIAL** | Grouped rows now show real thumbnails, pill switches, availability/installation status text and provenance/checksum disclosures; uninstalled optional packs show an honest dashed empty frame, never fabricated previews. Optional disclosures still make those rows taller than the reference's compact rows. |
 | Additional reference libraries | **DEFERRED** | Referenced vendor collections are not bundled; no placeholder libraries are shown. |
-| Inspector hierarchy | **PARTIAL** | Contextual controls exist, but the reference's Page/Diagram tabs and toggle rows differ. |
+| Inspector hierarchy | **PARTIAL** | Contextual controls exist and toggle rows (Grid) now use the shared pill switch with `role="switch"`; the reference's Page/Diagram tabs remain deferred (§4.3). |
 | Page-level settings | **PARTIAL** | Grid and background are supported; reference includes additional page and connection options. |
 | Canvas/background/grid | **PARTIAL** | Grid can be enabled; Loupe preserves actual document background instead of automatically matching the dark reference. |
 | Zoom | **PARTIAL** | Bottom-right zoom works but reset/fit visuals and reference's 1:1 control differ. |
@@ -94,3 +98,52 @@ checklist in `docs/ui-parity.md`).
 **Visual regression baselines (`tests/e2e/visual-editor.spec.ts-snapshots/`)
 prove consistency with the committed baseline only — they are not evidence of
 reference parity. The images above are the review artifact.**
+
+## 5. Editor UX refinement pass — `feat/editor-ux-refinement` (2026-12-30)
+
+BEFORE = `main@a994aed` (post-PR #4), AFTER = this branch. Both captured by
+the same `tests/e2e/ui-capture.spec.ts` at the same states and reviewed
+directly against the six owner references — not inferred from test results.
+
+| State (Chromium) | BEFORE (`main@a994aed`) | AFTER (this branch) |
+| --- | --- | --- |
+| Editor default 1280×800 | ![b02](before-editor-ux/02-editor-default.png) | ![a02](after-editor-ux/02-editor-default.png) |
+| Libraries picker 1280×800 | ![b04](before-editor-ux/04-libraries.png) | ![a04](after-editor-ux/04-libraries.png) |
+| Shape selected 1280×800 | ![b06](before-editor-ux/06-shape-selected.png) | ![a06](after-editor-ux/06-shape-selected.png) |
+| Dark shell 1280×800 | ![b11](before-editor-ux/11-dark.png) | ![a11](after-editor-ux/11-dark.png) |
+| Editor 1440×900 | ![b1440](before-editor-ux/13-editor-1440x900.png) | ![a1440](after-editor-ux/13-editor-1440x900.png) |
+| Editor 1920×1080 | ![b1920](before-editor-ux/13-editor-1920x1080.png) | ![a1920](after-editor-ux/13-editor-1920x1080.png) |
+
+What the images show (reviewed directly):
+
+- **Shapes** is a dense five-column icon grid (24 pt previews) instead of
+  three-column labeled tiles; accessible names and tooltips are retained and
+  a Playwright layout test locks the column count at the 240 pt sidebar.
+- **Libraries** is a grouped picker: **Bundled**/**Optional** headers with
+  native disclosure markers and right-aligned availability status, real
+  thumbnails on every installed library, pill switches, per-row
+  installation status text ("Not installed" / "Installing…" / "Installed ·
+  Available offline"), and provenance/checksum disclosures. Uninstalled
+  optional packs show a dashed empty frame — never fabricated thumbnails.
+- **Inspector** Grid toggle uses the same pill switch (`role="switch"`
+  unchanged); contextual selection controls render unchanged.
+- Document colors are untouched in every state; only shell chrome follows
+  the light/dark tokens.
+
+Behaviour changes in this pass (not visible in stills):
+
+- The reported **disappearing connector was reproduced and fixed**: a split
+  within the 200 ms commit window let the new view's mount echo overwrite
+  the pending scene, dropping the connector from every view. Split actions
+  now flush in-flight edits first. Evidence:
+  `app/tests/e2e/connector-lifecycle.spec.ts` (creation → bindings →
+  save → reopen → document switch → undo/redo → split sync → save from the
+  second pane) plus a failing-first unit test.
+- Native draft identity is collision-free (FNV-1a-64 keyed file names) with
+  byte-verified legacy migration; Rust suite and TypeScript lockstep vectors
+  assert the same fixed names.
+
+Still open, unchanged from §4: native WKWebView acceptance (owner manual
+checklist in `docs/ui-parity.md`), engine-dock styling, undo/redo position,
+inspector tabs, multi-page/page boundaries, and the deferred vendor library
+collections.

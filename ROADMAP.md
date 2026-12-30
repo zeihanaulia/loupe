@@ -10,7 +10,16 @@ Its reference-based visual assessment still records material differences
 outstanding. The owner-provided references are stored locally,
 not committed; see `docs/ui-parity/comparison.md`, `docs/ui-parity.md` and the
 per-task screenshot recap in `docs/ui-parity/recap/`.
-The reported disappearing-connector case has not yet been reproduced.
+The reported disappearing-connector case HAS been reproduced and fixed on
+the review branch `feat/editor-ux-refinement`: splitting a view inside the
+200 ms commit window let the new view's mount echo overwrite the pending
+scene; split actions now flush in-flight edits, with lifecycle tests covering
+save/reopen, document switching, undo/redo and split sync. That branch also
+makes Shapes a dense five-column palette, rebuilds Libraries as a grouped
+picker (real thumbnails, pill switches, status text, disclosure), and gives
+native drafts collision-free identities with byte-verified legacy migration;
+before/after pairs are in `docs/ui-parity/before-editor-ux/` and
+`docs/ui-parity/after-editor-ux/`.
 Bundled shape
 libraries plus explicitly installed optional icon packs are live in the
 Shapes sidebar; Mermaid (`.mmd`/`.mermaid`) is a registered second format
