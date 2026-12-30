@@ -1,6 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { bootSeeded, readFs, splitSideBySide } from "./helpers";
 
+test("shows five compact accessible palette columns at the standard sidebar width", async ({ page }) => {
+  await bootSeeded(page);
+  await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
+  const items = page.locator(".shapes-grid").first().locator(".shape-item");
+  await expect(items).toHaveCount(7);
+  const boxes = await Promise.all((await items.all()).map((item) => item.boundingBox()));
+  expect(boxes.slice(0, 5).every((box) => box && box.y === boxes[0]!.y)).toBe(true);
+  expect(boxes[5]!.y).toBeGreaterThan(boxes[0]!.y);
+  await expect(page.getByRole("button", { name: "Insert Rounded rectangle" })).toHaveAttribute("title", "Rounded rectangle");
+});
+
 test("drags a shape even when native WebView consumes HTML drop events", async ({ page }) => {
   await bootSeeded(page);
   await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
@@ -24,6 +35,13 @@ test("drags a shape even when native WebView consumes HTML drop events", async (
 test("searches available libraries without changing activation", async ({ page }) => {
   await bootSeeded(page);
   await page.getByRole("button", { name: "More shapes" }).click();
+  // The picker is grouped: Bundled and Optional sections with disclosure.
+  await expect(
+    page.locator(".library-group > summary").filter({ hasText: "Bundled" }),
+  ).toBeVisible();
+  await expect(
+    page.locator(".library-group > summary").filter({ hasText: "Optional" }),
+  ).toContainText("0 of 4 installed");
   const search = page.getByRole("searchbox", { name: "Search libraries" });
   await search.fill("flowchart");
   await expect(page.getByRole("checkbox", { name: "Flowchart" })).toBeVisible();

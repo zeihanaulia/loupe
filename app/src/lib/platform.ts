@@ -314,29 +314,36 @@ export const tauriPlatform: LoupePlatform = {
     return un;
   },
   pendingFiles: () => tauri<string[]>("pending_files"),
-  // Atomicity: drafts go through the Rust command (temp + fsync + rename),
+  // Atomicity: drafts go through the Rust commands (temp + fsync + rename),
   // matching document saves, so a crash mid-write cannot truncate the draft.
+  // draft_load also migrates legacy un-hashed names with a verified copy.
   draftSave: (key, contents) => tauri<void>("draft_save", { key, contents }),
-  async draftLoad(key) {
-    const { readTextFile, BaseDirectory } = await import(
-      "@tauri-apps/plugin-fs"
-    );
-    try {
-      return await readTextFile(
-        `${nativeDraftKey(key)}.json`,
-        { baseDir: BaseDirectory.AppData },
-      );
-    } catch {
-      return null;
-    }
-  },
+  draftLoad: (key) => tauri<string | null>("draft_load", { key }),
   draftDelete: (key) => tauri<void>("draft_delete", { key }),
-  sameDraftKey: (a, b) => nativeDraftKey(a) === nativeDraftKey(b),
+  sameDraftKey: (a, b) => nativeDraftFileName(a) === nativeDraftFileName(b),
 };
 
-/** Match Rust's character-by-character flattening, including Unicode. */
-function nativeDraftKey(key: string): string {
-  return key.replace(/[^a-zA-Z0-9._-]/gu, "_");
+/**
+ * Mirror of Rust's `draft_file_name` (src-tauri/src/lib.rs): legacy character
+ * flattening plus an FNV-1a 64 hash of the full key. Fixed vectors are
+ * asserted here and in the Rust suite so the implementations cannot drift.
+ * Used only for `sameDraftKey` — actual reads/writes go through the Rust
+ * commands, which own the file names.
+ */
+export function nativeDraftFileName(key: string): string {
+  const flattened = key.replace(/[^a-zA-Z0-9._-]/gu, "_");
+  return `${flattened}.${fnv1a64(key)}.json`;
+}
+
+function fnv1a64(input: string): string {
+  let hash = 0xcbf29ce484222325n;
+  const prime = 0x100000001b3n;
+  const mask = 0xffffffffffffffffn;
+  for (const byte of new TextEncoder().encode(input)) {
+    hash ^= BigInt(byte);
+    hash = (hash * prime) & mask;
+  }
+  return hash.toString(16).padStart(16, "0");
 }
 
 export const platform: LoupePlatform = isTauri ? tauriPlatform : browserPlatform;

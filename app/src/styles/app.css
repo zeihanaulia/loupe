@@ -250,7 +250,7 @@ body {
 }
 .shapes-content details { margin-top: var(--space-4); }
 .shapes-content summary { cursor: pointer; font-size: var(--type-body); font-weight: 600; }
-.shapes-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
+.shapes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--shapes-preview-size) + 3 * var(--space-1))), 1fr)); gap: var(--space-1); margin-top: var(--space-3); }
 .shape-item {
   min-width: 0;
   user-select: none;
@@ -279,14 +279,69 @@ body {
 .library-row[hidden] { display: none; }
 .library-row > span:not(.library-preview) { flex: 1; min-width: 0; }
 .library-preview { display: flex; flex: none; gap: var(--space-1); padding: var(--space-1); border: var(--border-hairline) solid var(--separator); border-radius: var(--radius-small); background: var(--bg-primary); }
-.library-preview img { width: var(--space-5); height: var(--space-5); }
+.library-preview img { width: var(--shapes-preview-size); height: var(--shapes-preview-size); }
 :root[data-theme="dark"] .library-preview img { filter: invert(1); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .library-preview img { filter: invert(1); }
 }
-.library-row input { accent-color: var(--accent); }
+/* Colored logo previews are never inverted (DESIGN-SYSTEM §6). */
+:root[data-theme="dark"] .library-preview-color img { filter: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .library-preview-color img { filter: none; }
+}
+/* Optional row before install: honest empty frame, no fabricated thumbnails. */
+.library-preview-empty {
+  border-style: dashed;
+  min-width: calc(var(--shapes-preview-size) + 2 * var(--space-1));
+  min-height: calc(var(--shapes-preview-size) + 2 * var(--space-1));
+}
 .library-meta { display: block; color: var(--label-secondary); font-size: var(--type-caption); margin-top: var(--space-1); overflow-wrap: anywhere; }
-.library-row input:focus-visible { outline: var(--border-hairline) solid var(--accent); }
+.library-status { display: block; color: var(--label-secondary); font-size: var(--type-caption); margin-top: var(--space-1); }
+/* Grouped picker headers with secondary disclosure (reference parity).
+   Keep the native details marker: the status floats to the inline end
+   instead of switching the summary to flex, which would hide the marker. */
+.library-group { margin-top: var(--space-3); }
+.library-group > summary .library-meta {
+  display: inline;
+  float: inline-end;
+  margin-top: 0;
+  font-weight: 400;
+}
+/* Pill switch: a labeled checkbox styled with radius.pill (§5.3). Shared by
+   the Libraries picker and the inspector's toggle rows (role="switch"). */
+.library-row input[type="checkbox"],
+.inspector-toggle-row input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--fill-primary);
+  cursor: pointer;
+}
+.library-row input[type="checkbox"]::after,
+.inspector-toggle-row input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bg-primary);
+}
+.library-row input[type="checkbox"]:checked,
+.inspector-toggle-row input[type="checkbox"]:checked { background: var(--accent); }
+.library-row input[type="checkbox"]:checked::after,
+.inspector-toggle-row input[type="checkbox"]:checked::after { left: 18px; background: var(--accent-contrast); }
+.library-row input[type="checkbox"]:focus-visible,
+.inspector-toggle-row input[type="checkbox"]:focus-visible { outline: var(--border-hairline) solid var(--accent); outline-offset: 2px; }
+.library-row input[type="checkbox"]:disabled,
+.inspector-toggle-row input[type="checkbox"]:disabled { cursor: default; opacity: 0.55; }
 .shapes-footer { border-top: var(--border-hairline) solid var(--separator); padding: var(--space-2); }
 
 /* ---------------- Inspector (DESIGN-SYSTEM §6.6) ---------------- */

@@ -5,6 +5,36 @@ approval. Visual differences and the reported connector behavior remain
 documented for follow-up; automated tests alone were not approval.
 Per-task screenshot evidence: `docs/ui-parity/recap/`.
 
+## Editor UX refinement pass — branch `feat/editor-ux-refinement`
+
+- **Shapes:** dense five-column icon palette (24 pt previews; accessible
+  names + tooltips retained) — layout locked by a new Playwright test.
+- **Libraries:** grouped picker — Bundled/Optional headers with native
+  disclosure markers, real thumbnails on installed libraries, pill switches,
+  per-row installation status text, provenance/checksum disclosures, and an
+  honest dashed empty frame (never fabricated previews) before install.
+  Documented in `DESIGN-SYSTEM.md` before implementation.
+- **Inspector:** Grid toggle uses the shared pill switch; `role="switch"`
+  and all behavior tests unchanged.
+- **Disappearing connector: REPRODUCED and FIXED.** Creating a connector and
+  splitting the view within the 200 ms commit window let the new view's
+  mount echo overwrite the pending scene, dropping the connector from every
+  view. `splitActive`/tab-context split now flush in-flight edits first.
+  Evidence: `app/tests/e2e/connector-lifecycle.spec.ts` (bindings survive
+  save, close/reopen, document switching, undo/redo, split sync and save
+  from the second pane) + a failing-first unit test.
+- **Native draft identity:** collision-free draft file names (FNV-1a-64 of
+  the full path) with byte-verified legacy migration; failed migrations keep
+  the legacy bytes and still return the content. Fixed vectors asserted in
+  both the Rust suite and TypeScript.
+- **Screenshots (reviewed directly against the six references):**
+  `docs/ui-parity/before-editor-ux/` vs `docs/ui-parity/after-editor-ux/`
+  — 17 states each at 1280×800, plus 1440×900 and 1920×1080 editor states
+  and dark Libraries at 1920×1080. Matrix + review notes:
+  `docs/ui-parity/comparison.md` §5.
+- **Native WKWebView: NOT RUN** (unchanged — no isolated harness; the
+  checklist below applies to a review build of this branch).
+
 **References:** six screenshots supplied by the owner are stored locally
 under `docs/ui-parity/reference/` and intentionally excluded from Git. The
 reference-based assessment is in `docs/ui-parity/comparison.md`; it records
