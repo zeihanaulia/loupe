@@ -46,6 +46,55 @@ async function clickElementCenter(page: import("@playwright/test").Page, type: s
   await page.mouse.click(point.x, point.y);
 }
 
+test("moving an inserted arrow endpoint onto an embedded shape keeps the connector", async ({ page }) => {
+  await openScene(page);
+  await page.getByRole("button", { name: "Insert Database" }).dragTo(page.locator(".pane.active"), {
+    targetPosition: { x: 300, y: 300 },
+  });
+  await expect.poll(() => page.evaluate(() => window.__loupe!.__state().docs[0].elements)).toBe(2);
+  await page.getByRole("button", { name: "Insert Arrow", exact: true }).click();
+  const points = await page.evaluate(async () => {
+    const path = "/src/lib/paneRegistry.ts";
+    const { paneRegistry } = await import(/* @vite-ignore */ path);
+    const tab = document.querySelector<HTMLElement>(".pane.active")!.dataset.tab!;
+    const api = paneRegistry.get(`view_${tab}`)!.api;
+    const arrow = api.getSceneElements().find((element: { type: string }) => element.type === "arrow")!;
+    const target = api.getSceneElements().find((element: { type: string }) => element.type === "image")!;
+    const state = api.getAppState();
+    const screen = (x: number, y: number) => ({
+      x: (x + state.scrollX) * state.zoom.value + state.offsetLeft,
+      y: (y + state.scrollY) * state.zoom.value + state.offsetTop,
+    });
+    return {
+      end: screen(arrow.x + arrow.points[arrow.points.length - 1][0], arrow.y + arrow.points[arrow.points.length - 1][1]),
+      middle: screen(arrow.x + arrow.width / 2, arrow.y + arrow.height / 2),
+      target: screen(target.x + target.width / 2, target.y + target.height / 2),
+      id: arrow.id,
+      before: JSON.stringify(arrow.points),
+    };
+  });
+  await page.mouse.click(points.middle.x, points.middle.y);
+  await page.mouse.move(points.end.x, points.end.y);
+  await page.mouse.down();
+  await page.mouse.move(points.target.x, points.target.y, { steps: 12 });
+  await page.mouse.up();
+  const readArrow = () => page.evaluate(async (id) => {
+    const path = "/src/lib/paneRegistry.ts";
+    const { paneRegistry } = await import(/* @vite-ignore */ path);
+    const tab = document.querySelector<HTMLElement>(".pane.active")!.dataset.tab!;
+    const arrow = paneRegistry.get(`view_${tab}`)!.api.getSceneElements().find((element: { id: string }) => element.id === id);
+    return arrow ? JSON.stringify(arrow.points) : null;
+  }, points.id);
+  await expect.poll(readArrow).not.toBe(points.before);
+  expect(await readArrow()).not.toBeNull();
+  await page.getByTitle("Save (⌘S)").click();
+  await expect.poll(async () => {
+    const contents = await readFs(page, "/docs/alpha.excalidraw");
+    return contents && JSON.parse(contents).elements.some((element: { id: string; isDeleted?: boolean }) =>
+      element.id === points.id && !element.isDeleted);
+  }).toBe(true);
+});
+
 test("top bar: icon toggles, editable title renames the file, search focuses sidebar", async ({ page }) => {
   await openScene(page);
   const shapesToggle = page.getByRole("button", { name: "Toggle Shapes sidebar" });

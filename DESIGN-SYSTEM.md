@@ -172,6 +172,15 @@ Elevation only marks layers that are genuinely on top — never stack decorative
 
 - The user can hide/customize the toolbar → **every command must also exist in the menu bar** (with a shortcut); design overflow for when the window shrinks.
 - Sidebar: **never hidden by default** (discoverability); consider auto-hide when the window shrinks.
+- Libraries view uses a permanently labeled library search, compact rows with
+  previews of real bundled symbols, and right-aligned native checkboxes.
+  Optional pack provenance, license, size, and checksums remain accessible
+  before installation. Search filters available libraries without changing
+  their activation state.
+- Shape palette dragging uses pointer input rather than HTML drag-and-drop:
+  Tauri's native file-drop handler intercepts HTML drops in WKWebView. A drop
+  must target an editable Excalidraw pane; clicks and keyboard activation
+  continue to insert a shape at the center.
 - The toolbar wraps around the window controls (no permanent safe area); sidebar and tab toggles live in the **View** menu.
 - Window state (active/inactive) uses system-defined appearances.
 
