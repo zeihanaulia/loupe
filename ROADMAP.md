@@ -1,14 +1,80 @@
-# Loupe — Roadmap & v1 Scope
+# Loupe — Product Roadmap
 
 > Derived from the research report `reports/Loupe viewer project research.md` (Dec 28, 2026) with one amendment: **tabs + split view were promoted to the v1 headline feature** (user decision, Dec 28, 2026).
 
-**Status (Dec 28, 2026): v1 IMPLEMENTED in `app/`** — all acceptance tests pass:
-unit 37/37 (Vitest), e2e 8/8 (Playwright), native smoke 8/8 (`scripts/native-smoke.sh`, app bundle 7.5 MiB).
-"Deferred to v2" items below remain deferred. Remaining v1 work: Quick Look extension (Swift), PDF export, Sparkle auto-update, notarization signing.
+**Status (Dec 30, 2026):** since the Dec 28 snapshot, substantial slices are
+implemented and covered by automated tests: 122/122 Vitest unit tests,
+50/50 Playwright browser tests, TypeScript typecheck, targeted Rust unit
+tests and a successful release build (all verified Dec 30, 2026; see
+`docs/phase-0-baseline.md` "Latest application-level update" entries for the
+per-slice evidence and the still-unverified native gaps). Bundled shape
+libraries plus explicitly installed optional icon packs are live in the
+Shapes sidebar; Mermaid (`.mmd`/`.mermaid`) is a registered second format
+with an optional, deliberately limited offline preview. Full Mermaid
+rendering, BPMN/DMN, `.drawio`, Quick Look, PDF export, auto-update and
+notarization remain outstanding, and native WKWebView interactions are still
+verified only through browser-equivalent tests, not on-device.
 
 ## Scope principles
 
-A viewer that **opens in one click** — not the seventh editor. Anything that does not serve "open, view, navigate, export" is deferred.
+A visual thinking workspace that **opens in one click**. Preserve Excalidraw,
+mind mapping, tabs and split editing while incrementally adding technology
+assets and other modeling engines. Core editing and bundled assets work
+offline; future updates or optional downloads require explicit user action.
+
+## Product milestones
+
+These milestones describe direction, not completed releases:
+
+| Milestone | Scope | Status |
+| --- | --- | --- |
+| v1.0 | Excalidraw desktop viewer and editor | Implemented; save/recovery/conflict integrity covered by tests; native WKWebView audit outstanding |
+| v1.1 | Structured mind mapping | Implemented with browser tests; native interaction audit outstanding |
+| v1.2 | Offline technology asset library in Excalidraw | Partially implemented: bundled sidebar libraries + explicitly installed Lucide/Devicon packs with pinned checksums |
+| v2.0 | Multi-engine architecture workspace | Partially implemented: format registry, Mermaid source engine (`.mmd`/`.mermaid`), limited offline preview; C4/React Flow, animation, BPMN/DMN remain |
+| v2.1 | Illustrative animated architecture diagrams | Planned |
+| v2.2 | BPMN and process modeling | Planned |
+
+The architecture direction is approved; the full implementation plan and
+architecture contract remain under review. Phase 0 safety/regression work is
+authorized. See `docs/multi-engine-workspace-spec.md` and `tasks/`.
+
+Large asset collections are optional, explicitly downloaded packs rather than
+built-in app contents. Installed packs work offline; inserted assets must remain
+self-contained in saved documents.
+
+## Shipped slices (Dec 30, 2026) — evidence-backed
+
+Implemented and covered by automated tests on the `feat/multi-engine-workspace`
+branch (not yet merged to `main`):
+
+- **Shapes sidebar (draw.io-style):** left sidebar with labeled search,
+  collapsible groups, click-to-insert at canvas center and drag-to-drop;
+  read-only split views reject drops. Groups: General (native editable
+  rectangle, rounded rectangle, ellipse, diamond, line, arrow, text),
+  Infrastructure (11 generic symbols), Network and security, Technology
+  basics, Flowchart (12 symbols), UML basics, Network devices. Bundled
+  symbols embed as sanitized SVG images; General shapes are native
+  Excalidraw elements.
+- **Optional icon packs:** Lucide sample + Lucide infrastructure (ISC) and
+  Devicon technology + operations subsets (MIT) install only after an
+  explicit button press; each asset is size- and SHA-256-checked before an
+  atomic install, re-verified on load, and works offline. Trademark
+  disclosures shown for brand libraries.
+- **Mermaid second engine:** `.mmd` and `.mermaid` open/edit/save/reopen with
+  drafts and conflict checks; native dispatch (Open Recent, cold start,
+  macOS open events) and bundle file association accept both extensions;
+  Save As refuses cross-format destinations. Optional offline preview covers
+  only linear flowcharts (TD/TB/BT/LR/RL, ≤30 nodes, plain labels) and
+  rejects everything else instead of drawing a misleading diagram.
+- **Document integrity:** atomic writes, recovery drafts, external-modification
+  protection, serialized saves, and version policy remain enforced
+  (`src/store/phase0-integrity.test.ts`, Rust `save_text_atomic` tests).
+
+Still outstanding (honest gaps): full Mermaid rendering/validation, C4 with
+React Flow, animation (v2.1), BPMN/DMN (v2.2), `.drawio` adapter, Quick Look,
+PDF export, signed/notarized auto-updates, and any on-device WKWebView
+verification.
 
 ---
 
@@ -24,7 +90,10 @@ Scope:
 - **Interaction:** drag a branch onto another topic to reparent (snap-back relayout otherwise), collapse/expand subtrees (subtree stashed in `customData` — nothing lost on save), branch delete/move/copy/style, undo/redo for every structural operation (Excalidraw history, `CaptureUpdateAction.IMMEDIATELY`).
 - **Styling & metadata:** automatic branch coloring (palette by root branch) + per-branch custom color; topic icons, notes, hyperlinks (native element link), attachments (metadata, shown in the Inspector).
 - **Interchange:** Markdown outline import/export, OPML import/export; PNG/SVG/Excalidraw export reuses the existing export pipeline.
-- **Compatibility:** existing `.excalidraw` documents, file association, tabs/splits, save, and offline behavior are untouched; validated via customData round-trip tests.
+- **Compatibility goal:** preserve existing `.excalidraw` documents, file
+  association, tabs/splits, save and offline behavior. Custom-data round-trip
+  tests cover part of this goal; end-to-end and native compatibility still
+  require verification.
 
 Design follows `DESIGN-SYSTEM.md` (§6.8 Mind map controls): keyboard-first, contextual controls, minimal chrome.
 
@@ -41,12 +110,15 @@ Design follows `DESIGN-SYSTEM.md` (§6.8 Mind map controls): keyboard-first, con
   - **Tabs**: open many diagrams in one window (⌘T new tab, ⌘W close, ⌘⌥←/→ switch tabs; tab toggles live in the **View** menu per HIG rules).
   - **Split view**: divide the window into two side-by-side panes (drag a tab to the edge / Split menu), one diagram per pane — ideal for comparing two sketches.
   - Persistence: open tabs are restored when the app relaunches (session restore).
-  - Tab state (title, order) is per window; the same file may be open in two tabs (read-only semantics make this safe).
+  - Multiple views of one editable file require one authoritative document
+    session; independent per-view state must not cause stale writes or lost
+    updates. Existing behavior requires a Phase 0 audit.
 
 ### 2. View
 - Editing/viewing with pan/zoom — canonical Excalidraw shortcuts: **Shift+1** (zoom-to-fit), **Shift+2** (zoom-to-selection), **Cmd+0** (reset 100%), **Cmd+wheel** (zoom).
 - Dark/light follows the system, **with a manual System/Light/Dark override** (View ▸ Appearance menu + canvas context menu — amendment Dec 28, 2026, see DESIGN-SYSTEM §6.7).
-- Performance target: files with **5000+ elements** stay responsive (a viewer renders once without autosave overhead — a claim testable against competitors).
+- Performance: benchmark representative small and 5,000-element scenes,
+  startup, latency, frame time and memory before setting numerical targets.
 
 ### 3. Navigate
 - Next/prev frame: **PageUp/PageDown + arrow** (frames are Excalidraw's de-facto "pages").
@@ -57,47 +129,72 @@ Design follows `DESIGN-SYSTEM.md` (§6.8 Mind map controls): keyboard-first, con
 - Export **PNG/SVG** (PDF later).
 - **Quick Look + Finder thumbnails** via a preview extension.
 - **Signed + notarized** builds, auto-update (**Tauri updater** / Sparkle) + GitHub Releases.
-- **Fully offline** — zero network requests.
+- **Offline core** — no network needed for editing or bundled assets; future
+  updates/downloads require explicit user action.
 - Disclaimer **"unofficial / not affiliated with Excalidraw"** (mandatory — reputation hygiene).
 
 ---
 
-## Phase 2 — Mind map experience (APPROVED, Dec 28 2026)
+## Historical v1.1 — Mind map experience
 
-Focused expansion of the mind mapping layer (no new diagram types yet).
-Priorities — ✓ = already shipped:
+Mind mapping remains in scope alongside the new multi-engine direction.
+**Implemented** means code exists, not that the complete user experience or
+native compatibility has been verified. Planned items are not commitments
+that all design and interaction decisions have already been resolved.
 
 | Priority | Feature | Status |
 | --- | --- | --- |
-| P0 | Keyboard navigation & editing (Tab/Enter/⌘Z ✓, plus Shift+Enter, F2, arrow navigation, Space collapse) | in progress |
-| P0 | Automatic layout & reparenting | ✓ shipped |
-| P0 | Document persistence & compatibility | ✓ shipped (customData round-trip tests) |
+| P0 | Keyboard navigation & editing (Tab, Enter, Shift+Enter, F2, arrows, Space, undo/redo) | partially implemented; audit shortcuts, focus and conflicts |
+| P0 | Automatic layout & reparenting | implemented; audit interactions, undo/redo and native behavior |
+| P0 | Document persistence & compatibility | partially covered by tests; audit save, reopen, recovery and interchange |
 | P1 | Mind map visual presets (Minimal, Colorful, Organic, Dark) | planned |
-| P1 | Collapse / expand branches | ✓ shipped |
+| P1 | Collapse / expand branches | implemented; audit interaction and save/reopen |
 | P1 | Multiple layout modes (balanced, logic tree, org chart, fishbone, timeline, radial) — switch without touching the data | planned |
 | P1 | Outline editor with bidirectional canvas sync | planned |
-| P2 | Markdown & OPML import/export | ✓ shipped |
+| P2 | Markdown & OPML import/export | implemented; audit round-trip and compatibility |
 | P2 | Search across documents | planned |
-| P2 | Mermaid diagram integration | planned |
-| P3 | Presentation mode | planned |
-| P3 | CLI for AI coding agents (e.g. OpenCode emits a `.excalidraw` mind map from repo/architecture analysis and Loupe opens it) | planned |
+| P2 | Mermaid diagram integration | partially implemented: source editor (`.mmd`/`.mermaid`) with open/save round-trip and a deliberately limited offline linear-flowchart preview; full rendering and validation not implemented |
+| P1 | Presentation mode for animated architecture | planned |
+| P2 | CLI for AI coding agents and versioned JSON schema | planned |
 
-Keyboard reconciliation note: Loupe intercepts a key only while a mind-map
-topic is the active context and no text field is editing; when a non-topic
-element is selected, Excalidraw keeps its own keys (arrow-nudge etc.).
-`Space` collapses/expands the active branch — hold-space canvas panning is
-therefore unavailable while a topic is active (scroll-panning and the Hand
-tool still work).
+### Next: P0 audit and acceptance
 
-## Deferred to v2
+1. Inventory the shortcuts actually implemented and compare them with the
+   proposed keys and Excalidraw's existing shortcuts. Verify topic selection,
+   text-editing focus, keyboard navigation, collapse/expand and undo/redo.
+2. Exercise automatic layout and reparenting on nested maps, including
+   cancel/snap-back, branch changes, undo/redo and connector placement.
+3. Test save, close, reopen, recovery, external edits and conflict handling
+   with real `.excalidraw` files. Check that unrelated canvas elements and
+   mind map metadata survive round trips, including in Excalidraw itself.
+4. Repeat critical flows in the native macOS app as well as automated tests,
+   using isolated test data. The existing native smoke script is destructive
+   to the active session and must not be run against user data.
+5. Record evidence and remaining gaps before marking any P0 item validated.
+
+Shortcut policy is a design target, not a verified implementation: intercept
+mind map keys only in an appropriate topic context, preserve text editing and
+Excalidraw's non-topic shortcuts, and resolve the `Space` collapse versus
+canvas-panning conflict explicitly.
+
+After Phase 0, the technology asset library (v1.2) is now largely in place:
+bundled sidebar libraries and optional packs with pinned provenance exist and
+are tested. The next priorities, in order, are: (1) full Mermaid rendering
+and syntax validation via the bundled `mermaid` package, with the same
+document-session safety rules; (2) the C4/React Flow architecture engine;
+(3) animation (v2.1) and BPMN/DMN (v2.2) as later engines. Mind map presets,
+layout modes and bidirectional outline remain planned; layout switching must
+preserve topic structure.
+
+## Other planned capabilities
 
 | Feature | Note |
 | --- | --- |
-| `.drawio` support | Via the official draw.io `viewer-static.min.js`, self-hosted; unified model `document → sections → elements` |
-| Presentation mode / laser | Competitors start from an editing session; a viewer does not need it for v1 |
-| Content search | BetterDraw already has it; the "filing cabinet" niche is unproven |
-| Version history | Requires writing files — conflicts with the read-only viewer nature of v1 |
-| **Edit mode** | Already available for free in competitors — no need to rebuild it |
+| `.drawio` support | Future adapter; preserve native format rather than forcing a universal model |
+| Presentation mode | P1 for animated architecture; see Phase 4 |
+| Content search | Planned as P2; outside the current mind map focus |
+| Version history | Future; document ownership and persistence must be safe |
+| Engine-specific editing | Planned; reuse established engines rather than rebuilding them |
 
 ---
 
@@ -118,7 +215,7 @@ tool still work).
 | Menus & shortcuts | Native Tauri menus (`tauri::menu`) for the macOS menu bar; every command must exist in the menu bar (not only the toolbar) |
 | Build | Rust toolchain + `cargo tauri build`; first build is slow (~1–2 minutes) — normal |
 
-## Suggested implementation order
+## Historical v1 implementation order
 
 1. Scaffold the Tauri v2 app (Rust + frontend) — one window showing a file via `@excalidraw/excalidraw`.
 2. Rust file I/O: open/save `.excalidraw`, file association (manual Info.plist), drag-drop, recent files.

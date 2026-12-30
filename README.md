@@ -1,8 +1,15 @@
 # Loupe
 
-**An unofficial macOS-first desktop viewer (and editor) for [Excalidraw](https://excalidraw.com) `.excalidraw` files.**
+**An unofficial macOS-first visual thinking workspace, currently built around
+[Excalidraw](https://excalidraw.com) `.excalidraw` files.**
 
 Loupe opens your existing diagrams in one click — from Finder, from a file dialog, or by drag-and-drop — with multi-document tabs, a split editor, an inspector, and a native macOS shell built on the Apple Human Interface Guidelines.
+
+The roadmap extends this editable workspace to technology assets and, later,
+multiple architecture and process-modeling engines. A first second engine —
+native Mermaid source editing — is implemented; the remaining engines are
+planned, not yet implemented; see `ROADMAP.md` and
+`docs/multi-engine-workspace-spec.md`.
 
 > ⚠️ **Unofficial.** Loupe is not affiliated with, endorsed by, or sponsored by the Excalidraw project or Excalidraw s.r.o.
 
@@ -15,7 +22,29 @@ Loupe opens your existing diagrams in one click — from Finder, from a file dia
 - **Inspector** — document info, selection details (type/position/size/colors), and a canvas background palette (7 light + 2 non-black dark colors) with one-click cycle/reset from the context menu.
 - **Appearance** — System / Light / Dark without touching system settings (View ▸ Appearance, or right-click the canvas). The canvas is WYSIWYG: Excalidraw's dark-mode inversion filter is disabled.
 - **Export** — PNG and SVG.
-- **Offline** — zero network requests; everything lives on your disk.
+- **Local SVG import** — validates and sanitizes an SVG before embedding it
+  into the active editable Excalidraw document. The technology catalog and
+  optional downloadable packs are not implemented yet.
+- **Shapes sidebar** — search ten unbranded infrastructure/technology symbols and click
+  or drag them onto an editable Excalidraw canvas. SVG import is also in the
+  sidebar; inserted symbols are embedded on save. More shapes lets you enable
+  the bundled Infrastructure, Network and security, and Technology basics
+  groups offline. Technology basics contains three original MIT-licensed SVGs;
+  their source, byte sizes and SHA-256 values are tracked in the local manifest.
+  An optional Lucide infrastructure collection (eight icons, ISC) can be
+  installed explicitly; each SVG is checked before local storage and the
+  collection works offline afterward. A separate five-icon Devicon technology
+  collection and six-icon Devicon operations collection are available by
+  explicit download under the repository's MIT license. Brand trademarks
+  remain with their owners; follow their policies.
+  Full vendor packs are not yet available.
+- **Mermaid source editor (`.mmd`)** — second engine: open, edit, save and
+  reopen native Mermaid source through the same document lifecycle (drafts,
+  conflict detection, read-only split views). Source only — diagram rendering
+  and syntax validation are not implemented yet; PNG/SVG export stays
+  Excalidraw-only.
+- **Offline core** — document editing and bundled assets must work without a
+  network. Future updates or optional downloads require explicit user action.
 
 ## Tech stack
 
@@ -58,17 +87,20 @@ npm run tauri dev        # native app in dev mode
 npm run test             # unit tests (Vitest)
 npm run test:e2e         # e2e tests (Playwright)
 npm run tauri build -- --bundles app   # build Loupe.app
-zsh scripts/native-smoke.sh            # native smoke test against the built app
 ```
+
+Do not run `scripts/native-smoke.sh` against a user session: it can modify the
+real app store and terminate Loupe. An isolated native harness is planned.
 
 ## Testing
 
 The project is verified at four levels:
 
-1. **Unit (Vitest, 37 tests)** — document store, workspace/tabs/split, `.excalidraw` round-trip via the official Excalidraw APIs, external-modification protection, crash-recovery drafts.
-2. **E2E (Playwright, 8 tests)** — open/split/drag/resize/edit/save/restore, inspector, contextual menus, PNG/SVG export, appearance switching, canvas background palette, never-overwrite protection, offline guarantee.
+1. **Unit (Vitest)** — document store, workspace/tabs/split, `.excalidraw` round-trip via the official Excalidraw APIs, external-modification protection, crash-recovery drafts.
+2. **E2E (Playwright)** — open/split/drag/resize/edit/save/restore, inspector, contextual menus, PNG/SVG export, appearance switching, canvas background palette, never-overwrite protection, offline behavior.
 3. **Rust (`cargo test`)** — the real `save_text_atomic` / `save_bytes_b64` / `file_info` command functions against a real filesystem (atomicity, no temp leftovers, mtime detection).
-4. **Native smoke (`scripts/native-smoke.sh`)** — the bundled `Loupe.app`: cold-start file open, running-instance single-instance forwarding, two documents in separate tabs, clean quit, and a full open → edit → save cycle through the Rust atomic-write path.
+4. **Native** — an isolated harness is required before treating native
+   open/split/save/recovery results as current evidence.
 
 ## Design
 
@@ -77,7 +109,8 @@ The UI strictly follows [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md), which is based o
 ## License & attribution
 
 - **Loupe's own code** is released under the [MIT License](LICENSE).
-- **Third-party dependencies** are all permissively licensed (MIT / Apache-2.0) — no license conflicts:
+- **Third-party dependencies:** the examples below do not replace an audit of
+  every dependency, bundled asset, license and brand restriction:
   - [`@excalidraw/excalidraw`](https://github.com/excalidraw/excalidraw) — MIT © Excalidraw contributors
   - [Tauri](https://github.com/tauri-apps/tauri) — MIT / Apache-2.0 © Tauri Programme contributors
   - [React](https://github.com/facebook/react), [Zustand](https://github.com/pmndrs/zustand), [react-resizable-panels](https://github.com/bvaughn/react-resizable-panels), [dnd-kit](https://github.com/clauderic/dnd-kit), [Vite](https://github.com/vitejs/vite) — MIT

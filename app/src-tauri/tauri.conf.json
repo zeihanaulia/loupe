@@ -38,6 +38,11 @@
         "name": "Excalidraw Drawing",
         "role": "Viewer",
         "ext": ["excalidraw"]
+      },
+      {
+        "name": "Mermaid Diagram",
+        "role": "Editor",
+        "ext": ["mmd", "mermaid"]
       }
     ]
   },

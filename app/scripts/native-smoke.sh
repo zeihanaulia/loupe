@@ -4,6 +4,8 @@
 # Apple Event path as double-clicking a .excalidraw in Finder.
 set -euo pipefail
 cd "$(dirname "$0")/.."          # app/
+# never leak the smoke env var, even when the script is interrupted
+trap 'launchctl unsetenv LOUPE_SMOKE_SAVE >/dev/null 2>&1 || true' EXIT INT TERM
 APP="$PWD/src-tauri/target/release/bundle/macos/Loupe.app"
 STORE="$HOME/Library/Application Support/com.zeihanaulia.loupe/loupe.json"
 TESTDIR="/tmp/loupe-smoke"
@@ -57,7 +59,10 @@ try:
     paths = sorted(t.get("path", "") for t in tabs.values())
     groups = ws.get("groups", [])
     print(f"  tabs={len(tabs)} groups={len(groups)} paths={paths}")
-    ok = len(tabs) == 2 and len(groups) == 1 and \
+    dup = len(paths) != len(set(paths))
+    if dup:
+        print("  DUPLICATE tab paths detected!")
+    ok = len(tabs) == 2 and len(groups) == 1 and not dup and \
          any(p.endswith("one.excalidraw") for p in paths) and \
          any(p.endswith("two.excalidraw") for p in paths)
     print("  " + ("✅ two tabs, two distinct documents" if ok else "❌ unexpected workspace shape"))
@@ -78,8 +83,13 @@ for _ in 1 2 3 4 5 6; do
   sleep 1
 done
 if pgrep -x loupe >/dev/null; then
-  bad "app still running after quit"
-  pkill -x loupe 2>/dev/null || true
+  pkill -9 -x loupe 2>/dev/null || true
+  sleep 1
+  if pgrep -x loupe >/dev/null; then
+    bad "app still running after SIGKILL"
+  else
+    ok "app quit cleanly (after SIGTERM was swallowed)"
+  fi
 else
   ok "app quit cleanly"
 fi

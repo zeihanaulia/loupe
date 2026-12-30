@@ -326,6 +326,56 @@ describe("documents — unsaved-change confirmation & drafts", () => {
   });
 });
 
+describe("documents — Mermaid source lifecycle (acceptance: native .mmd round-trip)", () => {
+  const mmdPath = "/docs/flow.mmd";
+  const source = "graph TD\n  A[Client] --> B[Gateway]\n";
+
+  it("opens, edits, saves and reopens native Mermaid source", async () => {
+    seed(mmdPath, source);
+    const { docId } = await useDocuments.getState().openPath(mmdPath);
+    const doc = useDocuments.getState().docs[docId];
+    expect(doc.formatId).toBe("mermaid");
+    expect(doc.json).toBe(source);
+    expect(doc.dirty).toBe(false);
+
+    const tabId = Object.keys(useWorkspace.getState().tabs)[0];
+    const edited = `${source}  C[API] --> B\n`;
+    expect(useDocuments.getState().applyText(docId, edited, `view_${tabId}`)).toBe(true);
+    useDocuments.getState().flush(docId);
+    expect(useDocuments.getState().docs[docId].dirty).toBe(true);
+    expect(await useDocuments.getState().save(docId)).toBe(true);
+    expect(readFs(mmdPath)).toBe(edited);
+
+    await useDocuments.getState().closeDoc(docId);
+    const reopened = await useDocuments.getState().openPath(mmdPath);
+    expect(useDocuments.getState().docs[reopened.docId].json).toBe(edited);
+    expect(useDocuments.getState().docs[reopened.docId].dirty).toBe(false);
+  });
+
+  it("rejects an edit from a read-only secondary view", async () => {
+    seed(mmdPath, source);
+    const { docId } = await useDocuments.getState().openPath(mmdPath);
+    const primary = Object.keys(useWorkspace.getState().tabs)[0];
+    useWorkspace.getState().split("horizontal");
+    const secondary = Object.values(useWorkspace.getState().tabs).find((t) => t.id !== primary)!.id;
+    expect(useDocuments.getState().applyText(docId, "graph LR\n", `view_${secondary}`)).toBe(false);
+    useDocuments.getState().flush(docId);
+    expect(useDocuments.getState().docs[docId].json).toBe(source);
+    expect(useDocuments.getState().applyText(docId, "graph LR\n", `view_${primary}`)).toBe(true);
+    useDocuments.getState().flush(docId);
+    expect(useDocuments.getState().docs[docId].json).toBe("graph LR\n");
+  });
+
+  it("preserves the source bytes when opening a malformed .mmd is attempted as JSON", async () => {
+    const badPath = "/docs/bad.mmd";
+    seed(badPath, "\u0000binary\u0000not\u0000text\u0000");
+    const original = readFs(badPath)!;
+    const res = await useDocuments.getState().openPath(badPath);
+    expect(res.error).toBeTruthy();
+    expect(readFs(badPath)).toBe(original);
+  });
+});
+
 describe("documents — workspace restore (acceptance: restart restore)", () => {
   it("opens silently for restore without creating tabs", async () => {
     seed("/docs/a.excalidraw");

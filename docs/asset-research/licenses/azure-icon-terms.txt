@@ -1,0 +1,56 @@
+AZURE ARCHITECTURE ICONS — TERMS (extracted 2026-12-29)
+=========================================================
+
+Primary source (page):
+  https://learn.microsoft.com/en-us/azure/architecture/icons/
+  (page "updated_at: 2026-11-05"; download link: Azure_Public_Service_Icons_V25.zip)
+
+Primary source (files inside the downloaded package):
+  Azure_Public_Service_Icons/Microsoft_Terms_of_Use.pdf  (page copy of the same terms)
+  Azure_Public_Service_Icons/Azure_Icons_FAQ.pdf         (usage FAQ)
+
+Exact quotes — page ("Icon terms") and Microsoft_Terms_of_Use.pdf are identical:
+
+  "Microsoft permits the use of these icons in architectural diagrams, training
+   materials, or documentation. You can copy, distribute, and display the icons
+   only for the permitted use unless granted explicit permission by Microsoft.
+   Microsoft reserves all other rights."
+
+Exact quotes — page ("General guidelines"):
+
+  Do's:
+   - Use the icon to illustrate how products can work together.
+   - In diagrams, we recommend including the product name somewhere close to the icon.
+   - Use the icons as they would appear within Azure.
+
+  Don'ts:
+   - Don't crop, flip, or rotate icons.
+   - Don't distort or change icon shape in any way.
+   - Don't use Microsoft product icons to represent your product or service.
+
+Exact quotes — Azure_Icons_FAQ.pdf:
+
+  "Can I modify these icons? Icons may not be cropped, flipped or rotated, and
+   their shape may not be distorted or changed."
+
+  "Do the icons need to be labeled? Yes, the full name of the service should
+   always appear near the icon, but not so close that it looks like it's
+   overlapping the icon."
+
+  "Can I use these icons as part of representative images for my product or
+   service? No, Azure icons may only be used to represent the Microsoft product
+   that it was designed for."
+
+HOW THIS FOLDER APPLIES THE TERMS (status: research-candidate-restricted-use —
+stored for evaluation only, NOT approved for shipping)
+---------------------------------------------------------------
+- Permitted use (as written by Microsoft) = architectural diagrams, training
+  materials, documentation. Loupe's intended use is architecture diagrams; the
+  final determination that a specific use qualifies is left to human review —
+  no approval is claimed here.
+- Do NOT crop, flip, rotate, distort or recolor these files.
+- Any UI that shows an Azure icon must show the full service name near it.
+- Icons may only represent the Microsoft product they were designed for.
+- No endorsement implication may be made.
+- This is not a general-purpose icon license: it does not cover uses outside
+  diagrams/documentation/training. Review before any other use.

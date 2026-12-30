@@ -48,6 +48,11 @@ function normalizeSizes(groups: GroupState[]): number[] {
   return Array.from({ length: n }, () => each);
 }
 
+/** The oldest surviving tab owns editing for a document shared by multiple views. */
+export function editableTabForDoc(tabs: Record<string, TabState>, docId: string): string | null {
+  return Object.values(tabs).find((tab) => tab.docId === docId)?.id ?? null;
+}
+
 export const useWorkspace = create<WorkspaceStore>((set, get) => ({
   tabs: {},
   groups: [

@@ -129,14 +129,15 @@ fn reveal_in_finder(path: String) -> Result<(), String> {
 /* File-open delivery (cold start, single instance, menus)             */
 /* ------------------------------------------------------------------ */
 
-fn is_excalidraw(path: &str) -> bool {
-    path.to_ascii_lowercase().ends_with(".excalidraw")
+fn is_supported_document(path: &str) -> bool {
+    let path = path.to_ascii_lowercase();
+    path.ends_with(".excalidraw") || path.ends_with(".mmd") || path.ends_with(".mermaid")
 }
 
 /// Deliver opened files: queue them while the frontend is still booting,
 /// emit `file-opened` once it is listening.
 fn deliver(app: &AppHandle, paths: Vec<String>) {
-    let files: Vec<String> = paths.into_iter().filter(|p| is_excalidraw(p)).collect();
+    let files: Vec<String> = paths.into_iter().filter(|p| is_supported_document(p)).collect();
     if files.is_empty() {
         return;
     }
@@ -228,6 +229,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let save = MenuItem::with_id(app, "save", "Save", true, Some("CmdOrCtrl+S"))?;
     let save_as =
         MenuItem::with_id(app, "save-as", "Save As…", true, Some("Shift+CmdOrCtrl+S"))?;
+    let import_svg = MenuItem::with_id(app, "import-svg-asset", "Import SVG…", true, None::<&str>)?;
     let close_tab =
         MenuItem::with_id(app, "close-tab", "Close Tab", true, Some("CmdOrCtrl+W"))?;
 
@@ -264,6 +266,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &PredefinedMenuItem::separator(app)?,
             &save,
             &save_as,
+            &import_svg,
             &PredefinedMenuItem::separator(app)?,
             &close_tab,
         ],
@@ -402,7 +405,7 @@ pub fn run() {
             let files: Vec<String> = argv
                 .into_iter()
                 .skip(1)
-                .filter(|a| is_excalidraw(a))
+                .filter(|a| is_supported_document(a))
                 .collect();
             deliver(&app.clone().into(), files);
         }))
@@ -430,7 +433,7 @@ pub fn run() {
         })
         .setup(|app| {
             // Cold launch: files passed as CLI args (mainly Windows/Linux).
-            let argv_files: Vec<String> = std::env::args().skip(1).filter(|a| is_excalidraw(a)).collect();
+            let argv_files: Vec<String> = std::env::args().skip(1).filter(|a| is_supported_document(a)).collect();
             if !argv_files.is_empty() {
                 let handle = app.handle().clone();
                 deliver(&handle, argv_files);
@@ -462,6 +465,26 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn supported_document_paths_include_mermaid_and_excalidraw_only() {
+        for path in ["/docs/diagram.excalidraw", "/docs/diagram.MMD", "/docs/diagram.MERMAID"] {
+            assert!(is_supported_document(path), "{path}");
+        }
+        for path in ["/docs/diagram.svg", "/docs/diagram.mmd.txt", "/docs/.mmd-backup"] {
+            assert!(!is_supported_document(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn bundle_registers_mermaid_and_excalidraw() {
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let associations = config["bundle"]["fileAssociations"].as_array().unwrap();
+        for extension in ["mmd", "mermaid", "excalidraw"] {
+            assert!(associations.iter().any(|item| item["ext"].as_array().unwrap()
+                .iter().any(|value| value.as_str() == Some(extension))), "{extension}");
+        }
+    }
 
     fn scratch(tag: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(

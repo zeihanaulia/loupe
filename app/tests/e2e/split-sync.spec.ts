@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { bootSeeded, drawRect } from "./helpers";
 
-test("two views of the same document synchronize edits in both directions", async ({ page }) => {
+test("secondary view follows edits, stays read-only, and becomes editable when primary closes", async ({ page }) => {
   await bootSeeded(page);
   await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
   await expect(page.locator(".tab")).toHaveCount(1);
@@ -15,10 +15,18 @@ test("two views of the same document synchronize edits in both directions", asyn
     );
   });
   await expect.poll(counts).toEqual([1, 1]);
+  await expect(page.locator(".pane.active").nth(0)).toHaveAttribute("data-readonly", "false");
+  await expect(page.locator(".pane.active").nth(1)).toHaveAttribute("data-readonly", "true");
+  await expect(page.locator(".tab").nth(1)).toContainText("Read only");
   await drawRect(page, 0, { x: 250, y: 220 });
   await expect.poll(counts).toEqual([2, 2]);
   await drawRect(page, 1, { x: 250, y: 220 });
-  await expect.poll(counts).toEqual([3, 3]);
+  await expect.poll(counts).toEqual([2, 2]);
+  await page.locator(".group").nth(0).locator(".tab-close").click();
+  await expect(page.locator(".group")).toHaveCount(1);
+  await expect(page.locator(".pane.active")).toHaveAttribute("data-readonly", "false");
+  await drawRect(page, 0, { x: 250, y: 220 });
+  await expect.poll(counts).toEqual([3]);
 });
 
 test("tab context menu splits the chosen document instead of the active tab", async ({ page }) => {

@@ -1,0 +1,765 @@
+{
+  "created": "2026-12-29",
+  "note": "Availability matrix computed against pinned refs: simple-icons 16.42.0, devicon v2.18.0, SVG Logos main@875d71c5a8e4aa90a33f8b3ea15b8945de9cc183. 'availableIn' paths reflect what the coverage pass found upstream; only 'chosen' files were downloaded AND hash-verified against their pinned sourceUrl in this pass — other paths were not individually re-fetched, so treat them as unverified leads. 'stored-as-research-candidate' means the file sits in this folder for evaluation; nothing is approved or shipped.",
+  "items": [
+    {
+      "technology": "PostgreSQL",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/postgresql.svg",
+        "devicon": "icons/devicon/postgresql-original.svg",
+        "deviconVariants": [
+          "icons/postgresql/postgresql-original-wordmark.svg",
+          "icons/postgresql/postgresql-original.svg",
+          "icons/postgresql/postgresql-plain-wordmark.svg",
+          "icons/postgresql/postgresql-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/postgresql.svg"
+      },
+      "chosen": "icons/devicon/postgresql-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "MySQL",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/mysql.svg",
+        "devicon": "icons/devicon/mysql-original.svg",
+        "deviconVariants": [
+          "icons/mysql/mysql-original-wordmark.svg",
+          "icons/mysql/mysql-original.svg",
+          "icons/mysql/mysql-plain-wordmark.svg"
+        ],
+        "svgLogos": "icons/svg-logos/mysql.svg"
+      },
+      "chosen": "icons/devicon/mysql-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "MariaDB",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/mariadb.svg",
+        "devicon": "icons/devicon/mariadb-original.svg",
+        "deviconVariants": [
+          "icons/mariadb/mariadb-original-wordmark.svg",
+          "icons/mariadb/mariadb-original.svg"
+        ],
+        "svgLogos": "icons/svg-logos/mariadb.svg"
+      },
+      "chosen": "icons/devicon/mariadb-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "MongoDB",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/mongodb.svg",
+        "devicon": "icons/devicon/mongodb-original.svg",
+        "deviconVariants": [
+          "icons/mongodb/mongodb-original-wordmark.svg",
+          "icons/mongodb/mongodb-original.svg",
+          "icons/mongodb/mongodb-plain-wordmark.svg",
+          "icons/mongodb/mongodb-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/mongodb.svg"
+      },
+      "chosen": "icons/devicon/mongodb-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Redis",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/redis.svg",
+        "devicon": "icons/devicon/redis-original.svg",
+        "deviconVariants": [
+          "icons/redis/redis-original-wordmark.svg",
+          "icons/redis/redis-original.svg",
+          "icons/redis/redis-plain-wordmark.svg",
+          "icons/redis/redis-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/redis.svg"
+      },
+      "chosen": "icons/devicon/redis-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Elasticsearch",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/elastic.svg",
+        "devicon": "icons/devicon/elasticsearch-original.svg",
+        "deviconVariants": [
+          "icons/elasticsearch/elasticsearch-original-wordmark.svg",
+          "icons/elasticsearch/elasticsearch-original.svg",
+          "icons/elasticsearch/elasticsearch-plain-wordmark.svg",
+          "icons/elasticsearch/elasticsearch-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/elasticsearch.svg"
+      },
+      "chosen": "icons/devicon/elasticsearch-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Apache Cassandra",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/apachecassandra.svg",
+        "devicon": "icons/devicon/cassandra-original.svg",
+        "deviconVariants": [
+          "icons/cassandra/cassandra-original-wordmark.svg",
+          "icons/cassandra/cassandra-original.svg",
+          "icons/cassandra/cassandra-plain-wordmark.svg",
+          "icons/cassandra/cassandra-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/cassandra.svg"
+      },
+      "chosen": "icons/devicon/cassandra-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "SQLite",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/sqlite.svg",
+        "devicon": "icons/devicon/sqlite-original.svg",
+        "deviconVariants": [
+          "icons/sqlite/sqlite-original-wordmark.svg",
+          "icons/sqlite/sqlite-original.svg",
+          "icons/sqlite/sqlite-plain-wordmark.svg",
+          "icons/sqlite/sqlite-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/sqlite.svg"
+      },
+      "chosen": "icons/devicon/sqlite-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "DynamoDB",
+      "availableIn": {
+        "simpleIcons": null,
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": null
+      },
+      "chosen": null,
+      "status": "not-acquired"
+    },
+    {
+      "technology": "Apache Kafka",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/apachekafka.svg",
+        "devicon": "icons/devicon/apachekafka-original.svg",
+        "deviconVariants": [
+          "icons/apachekafka/apachekafka-original-wordmark.svg",
+          "icons/apachekafka/apachekafka-original.svg"
+        ],
+        "svgLogos": null
+      },
+      "chosen": "icons/devicon/apachekafka-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "RabbitMQ",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/rabbitmq.svg",
+        "devicon": "icons/devicon/rabbitmq-original.svg",
+        "deviconVariants": [
+          "icons/rabbitmq/rabbitmq-original-wordmark.svg",
+          "icons/rabbitmq/rabbitmq-original.svg",
+          "icons/rabbitmq/rabbitmq-plain-wordmark.svg"
+        ],
+        "svgLogos": "icons/svg-logos/rabbitmq.svg"
+      },
+      "chosen": "icons/devicon/rabbitmq-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "NATS",
+      "availableIn": {
+        "simpleIcons": null,
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": "icons/svg-logos/nats.svg"
+      },
+      "chosen": "icons/svg-logos/nats.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Apache ActiveMQ",
+      "availableIn": {
+        "simpleIcons": null,
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": null
+      },
+      "chosen": null,
+      "status": "not-acquired"
+    },
+    {
+      "technology": "Apache Spark",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/apachespark.svg",
+        "devicon": "icons/devicon/apachespark-original.svg",
+        "deviconVariants": [
+          "icons/apachespark/apachespark-original-wordmark.svg",
+          "icons/apachespark/apachespark-original.svg",
+          "icons/apachespark/apachespark-plain-wordmark.svg"
+        ],
+        "svgLogos": null
+      },
+      "chosen": "icons/devicon/apachespark-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "NGINX",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/nginx.svg",
+        "devicon": "icons/devicon/nginx-original.svg",
+        "deviconVariants": [
+          "icons/nginx/nginx-original.svg"
+        ],
+        "svgLogos": "icons/svg-logos/nginx.svg"
+      },
+      "chosen": "icons/devicon/nginx-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Apache HTTP Server",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/apache.svg",
+        "devicon": "icons/devicon/apache-original.svg",
+        "deviconVariants": [
+          "icons/apache/apache-line-wordmark.svg",
+          "icons/apache/apache-line.svg",
+          "icons/apache/apache-original-wordmark.svg",
+          "icons/apache/apache-original.svg",
+          "icons/apache/apache-plain-wordmark.svg",
+          "icons/apache/apache-plain.svg"
+        ],
+        "svgLogos": null
+      },
+      "chosen": "icons/devicon/apache-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "HAProxy",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/haproxy.svg",
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": null
+      },
+      "chosen": "icons/simple-icons/haproxy.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Envoy",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/envoyproxy.svg",
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": "icons/svg-logos/envoy.svg"
+      },
+      "chosen": "icons/svg-logos/envoy.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Traefik",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/traefikproxy.svg",
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": null
+      },
+      "chosen": "icons/simple-icons/traefikproxy.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Docker",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/docker.svg",
+        "devicon": "icons/devicon/docker-original.svg",
+        "deviconVariants": [
+          "icons/docker/docker-original-wordmark.svg",
+          "icons/docker/docker-original.svg",
+          "icons/docker/docker-plain-wordmark.svg",
+          "icons/docker/docker-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/docker.svg"
+      },
+      "chosen": "icons/devicon/docker-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Kubernetes",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/kubernetes.svg",
+        "devicon": "icons/devicon/kubernetes-original.svg",
+        "deviconVariants": [
+          "icons/kubernetes/kubernetes-line-wordmark.svg",
+          "icons/kubernetes/kubernetes-line.svg",
+          "icons/kubernetes/kubernetes-original-wordmark.svg",
+          "icons/kubernetes/kubernetes-original.svg",
+          "icons/kubernetes/kubernetes-plain-wordmark.svg",
+          "icons/kubernetes/kubernetes-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/kubernetes.svg"
+      },
+      "chosen": "icons/devicon/kubernetes-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Helm",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/helm.svg",
+        "devicon": "icons/devicon/helm-original.svg",
+        "deviconVariants": [
+          "icons/helm/helm-line.svg",
+          "icons/helm/helm-original.svg"
+        ],
+        "svgLogos": "icons/svg-logos/helm.svg"
+      },
+      "chosen": "icons/devicon/helm-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Podman",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/podman.svg",
+        "devicon": "icons/devicon/podman-original.svg",
+        "deviconVariants": [
+          "icons/podman/podman-original-wordmark.svg",
+          "icons/podman/podman-original.svg",
+          "icons/podman/podman-plain-wordmark.svg",
+          "icons/podman/podman-plain.svg"
+        ],
+        "svgLogos": null
+      },
+      "chosen": "icons/devicon/podman-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "OpenShift",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/redhatopenshift.svg",
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": "icons/svg-logos/openshift.svg"
+      },
+      "chosen": null,
+      "status": "not-acquired"
+    },
+    {
+      "technology": "Terraform",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/terraform.svg",
+        "devicon": "icons/devicon/terraform-original.svg",
+        "deviconVariants": [
+          "icons/terraform/terraform-original-wordmark.svg",
+          "icons/terraform/terraform-original.svg",
+          "icons/terraform/terraform-plain-wordmark.svg",
+          "icons/terraform/terraform-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/terraform.svg"
+      },
+      "chosen": "icons/devicon/terraform-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Ansible",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/ansible.svg",
+        "devicon": "icons/devicon/ansible-original.svg",
+        "deviconVariants": [
+          "icons/ansible/ansible-original-wordmark.svg",
+          "icons/ansible/ansible-original.svg",
+          "icons/ansible/ansible-plain-wordmark.svg",
+          "icons/ansible/ansible-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/ansible.svg"
+      },
+      "chosen": "icons/devicon/ansible-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Argo",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/argo.svg",
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": "icons/svg-logos/argo.svg"
+      },
+      "chosen": "icons/svg-logos/argo.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Jenkins",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/jenkins.svg",
+        "devicon": "icons/devicon/jenkins-original.svg",
+        "deviconVariants": [
+          "icons/jenkins/jenkins-line.svg",
+          "icons/jenkins/jenkins-original.svg",
+          "icons/jenkins/jenkins-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/jenkins.svg"
+      },
+      "chosen": "icons/devicon/jenkins-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "GitLab",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/gitlab.svg",
+        "devicon": "icons/devicon/gitlab-original.svg",
+        "deviconVariants": [
+          "icons/gitlab/gitlab-original-wordmark.svg",
+          "icons/gitlab/gitlab-original.svg",
+          "icons/gitlab/gitlab-plain-wordmark.svg",
+          "icons/gitlab/gitlab-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/gitlab.svg"
+      },
+      "chosen": "icons/devicon/gitlab-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "GitHub",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/github.svg",
+        "devicon": "icons/devicon/github-original.svg",
+        "deviconVariants": [
+          "icons/github/github-original-wordmark.svg",
+          "icons/github/github-original.svg"
+        ],
+        "svgLogos": "icons/svg-logos/github.svg"
+      },
+      "chosen": "icons/devicon/github-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Bitbucket",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/bitbucket.svg",
+        "devicon": "icons/devicon/bitbucket-original.svg",
+        "deviconVariants": [
+          "icons/bitbucket/bitbucket-original-wordmark.svg",
+          "icons/bitbucket/bitbucket-original.svg"
+        ],
+        "svgLogos": "icons/svg-logos/bitbucket.svg"
+      },
+      "chosen": "icons/devicon/bitbucket-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Prometheus",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/prometheus.svg",
+        "devicon": "icons/devicon/prometheus-original.svg",
+        "deviconVariants": [
+          "icons/prometheus/prometheus-line-wordmark.svg",
+          "icons/prometheus/prometheus-line.svg",
+          "icons/prometheus/prometheus-original-wordmark.svg",
+          "icons/prometheus/prometheus-original.svg",
+          "icons/prometheus/prometheus-plain-wordmark.svg"
+        ],
+        "svgLogos": "icons/svg-logos/prometheus.svg"
+      },
+      "chosen": "icons/devicon/prometheus-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Grafana",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/grafana.svg",
+        "devicon": "icons/devicon/grafana-original.svg",
+        "deviconVariants": [
+          "icons/grafana/grafana-line-wordmark.svg",
+          "icons/grafana/grafana-line.svg",
+          "icons/grafana/grafana-original-wordmark.svg",
+          "icons/grafana/grafana-original.svg",
+          "icons/grafana/grafana-plain-wordmark.svg",
+          "icons/grafana/grafana-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/grafana.svg"
+      },
+      "chosen": "icons/devicon/grafana-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Jaeger",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/jaeger.svg",
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": null
+      },
+      "chosen": "icons/simple-icons/jaeger.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "OpenTelemetry",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/opentelemetry.svg",
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": "icons/svg-logos/opentelemetry.svg"
+      },
+      "chosen": "icons/svg-logos/opentelemetry.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Kibana",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/kibana.svg",
+        "devicon": "icons/devicon/kibana-original.svg",
+        "deviconVariants": [
+          "icons/kibana/kibana-original-wordmark.svg",
+          "icons/kibana/kibana-original.svg",
+          "icons/kibana/kibana-plain-wordmark.svg",
+          "icons/kibana/kibana-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/kibana.svg"
+      },
+      "chosen": "icons/devicon/kibana-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Python",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/python.svg",
+        "devicon": "icons/devicon/python-original.svg",
+        "deviconVariants": [
+          "icons/python/python-original-wordmark.svg",
+          "icons/python/python-original.svg",
+          "icons/python/python-plain-wordmark.svg",
+          "icons/python/python-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/python.svg"
+      },
+      "chosen": "icons/devicon/python-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Java",
+      "availableIn": {
+        "simpleIcons": null,
+        "devicon": "icons/devicon/java-original.svg",
+        "deviconVariants": [
+          "icons/java/java-original-wordmark.svg",
+          "icons/java/java-original.svg",
+          "icons/java/java-plain-wordmark.svg",
+          "icons/java/java-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/java.svg"
+      },
+      "chosen": "icons/devicon/java-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Go",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/go.svg",
+        "devicon": "icons/devicon/go-original.svg",
+        "deviconVariants": [
+          "icons/go/go-line.svg",
+          "icons/go/go-original-wordmark.svg",
+          "icons/go/go-original.svg",
+          "icons/go/go-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/go.svg"
+      },
+      "chosen": "icons/devicon/go-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Node.js",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/nodedotjs.svg",
+        "devicon": "icons/devicon/nodejs-original.svg",
+        "deviconVariants": [
+          "icons/nodejs/nodejs-line-wordmark.svg",
+          "icons/nodejs/nodejs-line.svg",
+          "icons/nodejs/nodejs-original-wordmark.svg",
+          "icons/nodejs/nodejs-original.svg",
+          "icons/nodejs/nodejs-plain-wordmark.svg",
+          "icons/nodejs/nodejs-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/nodejs.svg"
+      },
+      "chosen": "icons/devicon/nodejs-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "TypeScript",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/typescript.svg",
+        "devicon": "icons/devicon/typescript-original.svg",
+        "deviconVariants": [
+          "icons/typescript/typescript-original.svg",
+          "icons/typescript/typescript-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/typescript.svg"
+      },
+      "chosen": "icons/devicon/typescript-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Rust",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/rust.svg",
+        "devicon": "icons/devicon/rust-original.svg",
+        "deviconVariants": [
+          "icons/rust/rust-line.svg",
+          "icons/rust/rust-original.svg"
+        ],
+        "svgLogos": "icons/svg-logos/rust.svg"
+      },
+      "chosen": "icons/devicon/rust-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "PHP",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/php.svg",
+        "devicon": "icons/devicon/php-original.svg",
+        "deviconVariants": [
+          "icons/php/php-original.svg",
+          "icons/php/php-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/php.svg"
+      },
+      "chosen": "icons/devicon/php-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "GraphQL",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/graphql.svg",
+        "devicon": null,
+        "deviconVariants": [
+          "icons/graphql/graphql-plain-wordmark.svg",
+          "icons/graphql/graphql-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/graphql.svg"
+      },
+      "chosen": "icons/svg-logos/graphql.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "gRPC",
+      "availableIn": {
+        "simpleIcons": null,
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": "icons/svg-logos/grpc.svg"
+      },
+      "chosen": "icons/svg-logos/grpc.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "OpenAPI",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/openapiinitiative.svg",
+        "devicon": "icons/devicon/swagger-original.svg",
+        "deviconVariants": [
+          "icons/swagger/swagger-original-wordmark.svg",
+          "icons/swagger/swagger-original.svg",
+          "icons/swagger/swagger-plain-wordmark.svg",
+          "icons/swagger/swagger-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/swagger.svg"
+      },
+      "chosen": null,
+      "status": "not-acquired"
+    },
+    {
+      "technology": "Git",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/git.svg",
+        "devicon": "icons/devicon/git-original.svg",
+        "deviconVariants": [
+          "icons/git/git-original-wordmark.svg",
+          "icons/git/git-original.svg",
+          "icons/git/git-plain-wordmark.svg",
+          "icons/git/git-plain.svg"
+        ],
+        "svgLogos": "icons/svg-logos/git.svg"
+      },
+      "chosen": "icons/devicon/git-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Linux",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/linux.svg",
+        "devicon": "icons/devicon/linux-original.svg",
+        "deviconVariants": [
+          "icons/linux/linux-original.svg",
+          "icons/linux/linux-plain.svg"
+        ],
+        "svgLogos": null
+      },
+      "chosen": "icons/devicon/linux-original.svg",
+      "status": "stored-as-research-candidate"
+    },
+    {
+      "technology": "Amazon Web Services",
+      "availableIn": {
+        "simpleIcons": null,
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": null
+      },
+      "chosen": null,
+      "status": "pending-or-gap"
+    },
+    {
+      "technology": "Microsoft Azure",
+      "availableIn": {
+        "simpleIcons": null,
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": null
+      },
+      "chosen": null,
+      "status": "pending-or-gap"
+    },
+    {
+      "technology": "Google Cloud",
+      "availableIn": {
+        "simpleIcons": "icons/simple-icons/googlecloud.svg",
+        "devicon": null,
+        "deviconVariants": null,
+        "svgLogos": null
+      },
+      "chosen": "icons/simple-icons/googlecloud.svg",
+      "status": "stored-as-research-candidate"
+    }
+  ],
+  "cloudOfficialPacks": {
+    "aws": {
+      "source": "https://aws.amazon.com/architecture/icons/",
+      "package": "Icon-package_07312026",
+      "status": "pending-review (no redistribution grant)",
+      "see": "licenses/vendor-package-checksums.txt"
+    },
+    "azure": {
+      "source": "https://learn.microsoft.com/en-us/azure/architecture/icons/",
+      "package": "Azure_Public_Service_Icons_V25",
+      "status": "8-icon research candidate stored; vendor terms restrict use to diagrams/docs/training — not approved",
+      "see": "licenses/azure-icon-terms.txt"
+    },
+    "gcp": {
+      "source": "https://cloud.google.com/icons",
+      "package": "core-products-icons.zip",
+      "status": "pending-review (no redistribution grant)",
+      "see": "licenses/vendor-package-checksums.txt"
+    }
+  },
+  "gaps": [
+    {
+      "technology": "Apache ActiveMQ",
+      "status": "no-source-in-audited-collections"
+    },
+    {
+      "technology": "DynamoDB",
+      "note": "present in devicon + SVG Logos (aws-dynamodb.svg); simple-icons absent — devicon chosen",
+      "status": "stored-as-research-candidate"
+    }
+  ]
+}

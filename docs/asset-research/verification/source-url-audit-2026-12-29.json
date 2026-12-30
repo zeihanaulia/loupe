@@ -1,0 +1,550 @@
+{
+ "auditDate": "2026-12-29",
+ "method": "each sourceUrl fetched individually (small files only; no collections downloaded); sha256(local file) compared to sha256(upstream bytes). Azure icons ship only inside the official zip: sourceUrl (zip) HEAD-checked + local file byte-compared against the zip entry with the zip sha256 anchored in licenses/vendor-package-checksums.txt.",
+ "results": [
+  {
+   "id": "postgresql",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/postgresql/postgresql-original.svg",
+   "localSha256": "f220a436258ed014c512ba4f9c0de6b9e5c2c4b55331a0a29f8c7a1a12c36443",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "f220a436258ed014c512ba4f9c0de6b9e5c2c4b55331a0a29f8c7a1a12c36443",
+   "match": true
+  },
+  {
+   "id": "mysql",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/mysql/mysql-original.svg",
+   "localSha256": "f73fa5d6b9da33fbf540ff96f5360c24b6d29d883ecfe6fcaecf89a8d3456067",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "f73fa5d6b9da33fbf540ff96f5360c24b6d29d883ecfe6fcaecf89a8d3456067",
+   "match": true
+  },
+  {
+   "id": "mariadb",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/mariadb/mariadb-original.svg",
+   "localSha256": "90f14c26b478447171ad800791535f5f5ab0f9abf80387edefb410b6fc85cbdc",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "90f14c26b478447171ad800791535f5f5ab0f9abf80387edefb410b6fc85cbdc",
+   "match": true
+  },
+  {
+   "id": "mongodb",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/mongodb/mongodb-original.svg",
+   "localSha256": "d9f2bf7041264f4747e9969fb82ede0199c0ac97dfa8632aa0687d702ec05f7b",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "d9f2bf7041264f4747e9969fb82ede0199c0ac97dfa8632aa0687d702ec05f7b",
+   "match": true
+  },
+  {
+   "id": "redis",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/redis/redis-original.svg",
+   "localSha256": "4707378b190878f36f7e6e1c01fa3ee7e7884c76101809d191dddd943a2e6bdb",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "4707378b190878f36f7e6e1c01fa3ee7e7884c76101809d191dddd943a2e6bdb",
+   "match": true
+  },
+  {
+   "id": "elasticsearch",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/elasticsearch/elasticsearch-original.svg",
+   "localSha256": "7efc44ea67eac2a877248c0502e498bca8f61de490852c1a5c572db0b5d3f84d",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "7efc44ea67eac2a877248c0502e498bca8f61de490852c1a5c572db0b5d3f84d",
+   "match": true
+  },
+  {
+   "id": "cassandra",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/cassandra/cassandra-original.svg",
+   "localSha256": "9b768d3057b8963787ebddf6ecd83ad876956884c8354455b6ac99343df382ae",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "9b768d3057b8963787ebddf6ecd83ad876956884c8354455b6ac99343df382ae",
+   "match": true
+  },
+  {
+   "id": "sqlite",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/sqlite/sqlite-original.svg",
+   "localSha256": "2b91c30887d3602479ba845cc012ef6ae577fba71eb96705a05b12e35d2c5e7e",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "2b91c30887d3602479ba845cc012ef6ae577fba71eb96705a05b12e35d2c5e7e",
+   "match": true
+  },
+  {
+   "id": "dynamodb",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/dynamodb/dynamodb-original.svg",
+   "localSha256": "91f337c176f2d6f2bb26274d1aac7cb5cebcbca84869271261cc18c9f69b3ea4",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "91f337c176f2d6f2bb26274d1aac7cb5cebcbca84869271261cc18c9f69b3ea4",
+   "match": true
+  },
+  {
+   "id": "apachekafka",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/apachekafka/apachekafka-original.svg",
+   "localSha256": "2505c5b688c18c8fd5dd8e888561eb7b23a56a75d291ff17e8ee18770193f3e8",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "2505c5b688c18c8fd5dd8e888561eb7b23a56a75d291ff17e8ee18770193f3e8",
+   "match": true
+  },
+  {
+   "id": "rabbitmq",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/rabbitmq/rabbitmq-original.svg",
+   "localSha256": "3aad30605375d85bd2fc293880be7e1b07def3f7191c8f063feb775cca5b7006",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "3aad30605375d85bd2fc293880be7e1b07def3f7191c8f063feb775cca5b7006",
+   "match": true
+  },
+  {
+   "id": "nginx",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/nginx/nginx-original.svg",
+   "localSha256": "a28c7002fda6748bb018fa5f89ba3d38c622db720d65aa88668208a3cc839900",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "a28c7002fda6748bb018fa5f89ba3d38c622db720d65aa88668208a3cc839900",
+   "match": true
+  },
+  {
+   "id": "apache",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/apache/apache-original.svg",
+   "localSha256": "843d8cb7cf9a54eb70e09669d2fadf0b1b59419f92526e94b4359d9366b40ece",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "843d8cb7cf9a54eb70e09669d2fadf0b1b59419f92526e94b4359d9366b40ece",
+   "match": true
+  },
+  {
+   "id": "docker",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/docker/docker-original.svg",
+   "localSha256": "3fd830ea69431ed7a0b8d068cd5b34ad3f00a1a78195d50f13ff56713f2462e1",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "3fd830ea69431ed7a0b8d068cd5b34ad3f00a1a78195d50f13ff56713f2462e1",
+   "match": true
+  },
+  {
+   "id": "kubernetes",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/kubernetes/kubernetes-original.svg",
+   "localSha256": "fb31e4163238978201cfde0601728ee5168b74e476c32c37739bed626fa281ae",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "fb31e4163238978201cfde0601728ee5168b74e476c32c37739bed626fa281ae",
+   "match": true
+  },
+  {
+   "id": "helm",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/helm/helm-original.svg",
+   "localSha256": "83efc74139c06f09c29cab6592fdad80c8ce9e5090fc1da3ba39d40686fb511b",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "83efc74139c06f09c29cab6592fdad80c8ce9e5090fc1da3ba39d40686fb511b",
+   "match": true
+  },
+  {
+   "id": "podman",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/podman/podman-original.svg",
+   "localSha256": "d5405e720d60316462b27597ff396bf138286b39cda4fa7095bcc450c96819b7",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "d5405e720d60316462b27597ff396bf138286b39cda4fa7095bcc450c96819b7",
+   "match": true
+  },
+  {
+   "id": "terraform",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/terraform/terraform-original.svg",
+   "localSha256": "0be6427291ae47f057b75f9010dffd6f58a40f0c83c43606ff68851cef1621dc",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "0be6427291ae47f057b75f9010dffd6f58a40f0c83c43606ff68851cef1621dc",
+   "match": true
+  },
+  {
+   "id": "ansible",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/ansible/ansible-original.svg",
+   "localSha256": "6e318caf2d49685f921a72231816106859e0bf93e440a70d0445a3f7f030fc9f",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "6e318caf2d49685f921a72231816106859e0bf93e440a70d0445a3f7f030fc9f",
+   "match": true
+  },
+  {
+   "id": "jenkins",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/jenkins/jenkins-original.svg",
+   "localSha256": "917c7525a9d6c544f4b5d1d4318778e2dee5ef2d47be075ee494613cb10d2a4e",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "917c7525a9d6c544f4b5d1d4318778e2dee5ef2d47be075ee494613cb10d2a4e",
+   "match": true
+  },
+  {
+   "id": "gitlab",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/gitlab/gitlab-original.svg",
+   "localSha256": "d057a46d414f4edcb7edf96976ef7b91c2b347a990e99685e48d38de737967b0",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "d057a46d414f4edcb7edf96976ef7b91c2b347a990e99685e48d38de737967b0",
+   "match": true
+  },
+  {
+   "id": "github",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/github/github-original.svg",
+   "localSha256": "45262793de6292206a895ed63593cdb1eaed82074173f7f4b5bdb3e427ca805a",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "45262793de6292206a895ed63593cdb1eaed82074173f7f4b5bdb3e427ca805a",
+   "match": true
+  },
+  {
+   "id": "bitbucket",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/bitbucket/bitbucket-original.svg",
+   "localSha256": "6d3b83235eea8714cad68a187ff7b0960edb3a70f161dc5b0f273376fe45c04c",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "6d3b83235eea8714cad68a187ff7b0960edb3a70f161dc5b0f273376fe45c04c",
+   "match": true
+  },
+  {
+   "id": "prometheus",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/prometheus/prometheus-original.svg",
+   "localSha256": "cae70cfcf9a8b88de32ab1035819d0c7c9a2b278048112f8c9f99dae42b5b657",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "cae70cfcf9a8b88de32ab1035819d0c7c9a2b278048112f8c9f99dae42b5b657",
+   "match": true
+  },
+  {
+   "id": "grafana",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/grafana/grafana-original.svg",
+   "localSha256": "2dec200d4e56521bec8dd463173c623b33b8c97e6159cac9b3ed00b6bff0f6ad",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "2dec200d4e56521bec8dd463173c623b33b8c97e6159cac9b3ed00b6bff0f6ad",
+   "match": true
+  },
+  {
+   "id": "kibana",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/kibana/kibana-original.svg",
+   "localSha256": "836bb17d110cf81c4081f33a666f2cd035908546a4bd4eea7f627b16f2def5f9",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "836bb17d110cf81c4081f33a666f2cd035908546a4bd4eea7f627b16f2def5f9",
+   "match": true
+  },
+  {
+   "id": "python",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/python/python-original.svg",
+   "localSha256": "71493b4a732f0532b3a03a7a95da3ee11a65766367c8303b901ffbe7bf91a3a2",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "71493b4a732f0532b3a03a7a95da3ee11a65766367c8303b901ffbe7bf91a3a2",
+   "match": true
+  },
+  {
+   "id": "java",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/java/java-original.svg",
+   "localSha256": "7582e518a9c02425f97155e5a3bd39d1a3a7d421b78caf9c8df7443dad3edc5d",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "7582e518a9c02425f97155e5a3bd39d1a3a7d421b78caf9c8df7443dad3edc5d",
+   "match": true
+  },
+  {
+   "id": "go",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/go/go-original.svg",
+   "localSha256": "2d4558b96d3ec71d0d922a62668cb2ea5a5d83ed7d4caf6b0479b3266f795a2f",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "2d4558b96d3ec71d0d922a62668cb2ea5a5d83ed7d4caf6b0479b3266f795a2f",
+   "match": true
+  },
+  {
+   "id": "nodejs",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/nodejs/nodejs-original.svg",
+   "localSha256": "3218687c5ea24a4d4c0a33dc5c287da38c33a72dcfe9382469d7ce4e0bf661fb",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "3218687c5ea24a4d4c0a33dc5c287da38c33a72dcfe9382469d7ce4e0bf661fb",
+   "match": true
+  },
+  {
+   "id": "typescript",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/typescript/typescript-original.svg",
+   "localSha256": "c9191199f4049920c2fc19035b8a6664f37f4689fcd9e8434e786097e78863f0",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "c9191199f4049920c2fc19035b8a6664f37f4689fcd9e8434e786097e78863f0",
+   "match": true
+  },
+  {
+   "id": "rust",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/rust/rust-original.svg",
+   "localSha256": "16c6c6a98e990944fc5e1cc64cc8fc7b8be3a662ec4ee7951b7995d2e52f5e12",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "16c6c6a98e990944fc5e1cc64cc8fc7b8be3a662ec4ee7951b7995d2e52f5e12",
+   "match": true
+  },
+  {
+   "id": "php",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/php/php-original.svg",
+   "localSha256": "f22619a19c99a123e4678d71826f65f223721a739631dff46de39827c9ee0633",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "f22619a19c99a123e4678d71826f65f223721a739631dff46de39827c9ee0633",
+   "match": true
+  },
+  {
+   "id": "swagger",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/swagger/swagger-original.svg",
+   "localSha256": "131cccbc020a496396df7856b7737f09fbe27e970dbd03e90401f4b86e408835",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "131cccbc020a496396df7856b7737f09fbe27e970dbd03e90401f4b86e408835",
+   "match": true
+  },
+  {
+   "id": "git",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/git/git-original.svg",
+   "localSha256": "717a57ea97bf7e86de721dab3e68afac66332a10676d5c9abce4ae6a5a9c9983",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "717a57ea97bf7e86de721dab3e68afac66332a10676d5c9abce4ae6a5a9c9983",
+   "match": true
+  },
+  {
+   "id": "linux",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/linux/linux-original.svg",
+   "localSha256": "cf50ae4a263c6142963fad3561f7cb0311d0d41cc6189eadfb34f81a8a36acb0",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "cf50ae4a263c6142963fad3561f7cb0311d0d41cc6189eadfb34f81a8a36acb0",
+   "match": true
+  },
+  {
+   "id": "apachespark",
+   "sourceUrl": "https://raw.githubusercontent.com/devicons/devicon/v2.18.0/icons/apachespark/apachespark-original.svg",
+   "localSha256": "c9eea5d3f0bc25067fa5d2f8ec6c40226854ae85b7658e3d9cf07a15f702cc9a",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "c9eea5d3f0bc25067fa5d2f8ec6c40226854ae85b7658e3d9cf07a15f702cc9a",
+   "match": true
+  },
+  {
+   "id": "openshift",
+   "sourceUrl": "https://raw.githubusercontent.com/gilbarbara/logos/875d71c5a8e4aa90a33f8b3ea15b8945de9cc183/logos/openshift.svg",
+   "localSha256": "6730ec018f3b891d1e0cf52e9d89251bd06a8327983578bbc5a33c927b0d4a02",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "6730ec018f3b891d1e0cf52e9d89251bd06a8327983578bbc5a33c927b0d4a02",
+   "match": true
+  },
+  {
+   "id": "argo",
+   "sourceUrl": "https://raw.githubusercontent.com/gilbarbara/logos/875d71c5a8e4aa90a33f8b3ea15b8945de9cc183/logos/argo.svg",
+   "localSha256": "ba74311949b0398474887b87d0cfbc2d6e70bf9c4f67775f4d745dfa8d47e5d3",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "ba74311949b0398474887b87d0cfbc2d6e70bf9c4f67775f4d745dfa8d47e5d3",
+   "match": true
+  },
+  {
+   "id": "envoy",
+   "sourceUrl": "https://raw.githubusercontent.com/gilbarbara/logos/875d71c5a8e4aa90a33f8b3ea15b8945de9cc183/logos/envoy.svg",
+   "localSha256": "143de197aadd660521687cb62b4a118101335150a98d73c12d05b6f3b3e9286c",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "143de197aadd660521687cb62b4a118101335150a98d73c12d05b6f3b3e9286c",
+   "match": true
+  },
+  {
+   "id": "nats",
+   "sourceUrl": "https://raw.githubusercontent.com/gilbarbara/logos/875d71c5a8e4aa90a33f8b3ea15b8945de9cc183/logos/nats.svg",
+   "localSha256": "b45fa1611531a26895ebbe26ccefb08756c2badc44eab1ca482127b61435e9f1",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "b45fa1611531a26895ebbe26ccefb08756c2badc44eab1ca482127b61435e9f1",
+   "match": true
+  },
+  {
+   "id": "opentelemetry",
+   "sourceUrl": "https://raw.githubusercontent.com/gilbarbara/logos/875d71c5a8e4aa90a33f8b3ea15b8945de9cc183/logos/opentelemetry.svg",
+   "localSha256": "488635d87085567f3d93aaaa115067ace85c283ad6e14bbedaac40f0ae949acc",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "488635d87085567f3d93aaaa115067ace85c283ad6e14bbedaac40f0ae949acc",
+   "match": true
+  },
+  {
+   "id": "grpc",
+   "sourceUrl": "https://raw.githubusercontent.com/gilbarbara/logos/875d71c5a8e4aa90a33f8b3ea15b8945de9cc183/logos/grpc.svg",
+   "localSha256": "1829a9a6eab6d2a58340757389aad04b5c509d31bf7cc07fc4dafd3a6e312e98",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "1829a9a6eab6d2a58340757389aad04b5c509d31bf7cc07fc4dafd3a6e312e98",
+   "match": true
+  },
+  {
+   "id": "graphql",
+   "sourceUrl": "https://raw.githubusercontent.com/gilbarbara/logos/875d71c5a8e4aa90a33f8b3ea15b8945de9cc183/logos/graphql.svg",
+   "localSha256": "ae7c19c7decf631cec8dde33db7abf8689934cf73ed8db6a8f8f6b3adb6671bd",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "ae7c19c7decf631cec8dde33db7abf8689934cf73ed8db6a8f8f6b3adb6671bd",
+   "match": true
+  },
+  {
+   "id": "haproxy",
+   "sourceUrl": "https://raw.githubusercontent.com/simple-icons/simple-icons/16.42.0/icons/haproxy.svg",
+   "localSha256": "07cbf8fa6aa8c62dfd447a687bb34c0d7571091ec9405628f5bd8cffb794719c",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "07cbf8fa6aa8c62dfd447a687bb34c0d7571091ec9405628f5bd8cffb794719c",
+   "match": true
+  },
+  {
+   "id": "jaeger",
+   "sourceUrl": "https://raw.githubusercontent.com/simple-icons/simple-icons/16.42.0/icons/jaeger.svg",
+   "localSha256": "1bc03584440ea837c6ed8208ab85b132c9b325e0cfb60e9dfa1b4fb051b228c3",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "1bc03584440ea837c6ed8208ab85b132c9b325e0cfb60e9dfa1b4fb051b228c3",
+   "match": true
+  },
+  {
+   "id": "traefikproxy",
+   "sourceUrl": "https://raw.githubusercontent.com/simple-icons/simple-icons/16.42.0/icons/traefikproxy.svg",
+   "localSha256": "fd1d5e98ac50b22efb35ba9955f81c2f7c202cf977e8335d92a7b13f3bb4fd8a",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "fd1d5e98ac50b22efb35ba9955f81c2f7c202cf977e8335d92a7b13f3bb4fd8a",
+   "match": true
+  },
+  {
+   "id": "googlecloud",
+   "sourceUrl": "https://raw.githubusercontent.com/simple-icons/simple-icons/16.42.0/icons/googlecloud.svg",
+   "localSha256": "534a0359c2784e152f5c88ce64a56976036d7336c7831775c995977fd3432713",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "534a0359c2784e152f5c88ce64a56976036d7336c7831775c995977fd3432713",
+   "match": true
+  },
+  {
+   "id": "azure-virtual-machine",
+   "sourceUrl": "https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V25.zip",
+   "localSha256": "092d18ffadec9ec0e5af129186dc7bc2a80544011e55f965604ed4b13873e0fc",
+   "declaredStatus": "verified-hash-match-against-anchored-archive",
+   "http": "HEAD 200",
+   "upstreamSha256": "092d18ffadec9ec0e5af129186dc7bc2a80544011e55f965604ed4b13873e0fc",
+   "sourceEntry": "10021-icon-service-Virtual-Machine.svg",
+   "evidence": "byte-identical to entry in zip whose sha256 is anchored (see licenses/vendor-package-checksums.txt)"
+  },
+  {
+   "id": "azure-app-services",
+   "sourceUrl": "https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V25.zip",
+   "localSha256": "529d83fc80637a96b6d27f6cfac7536e1c5f9b1b67f58aef4e2e3d6f47fd4925",
+   "declaredStatus": "verified-hash-match-against-anchored-archive",
+   "http": "HEAD 200",
+   "upstreamSha256": "529d83fc80637a96b6d27f6cfac7536e1c5f9b1b67f58aef4e2e3d6f47fd4925",
+   "sourceEntry": "10035-icon-service-App-Services.svg",
+   "evidence": "byte-identical to entry in zip whose sha256 is anchored (see licenses/vendor-package-checksums.txt)"
+  },
+  {
+   "id": "azure-sql-database",
+   "sourceUrl": "https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V25.zip",
+   "localSha256": "a26124a2b188ccf910520c935c726f7364e0f5935d7a4319ebcab9c80a40e475",
+   "declaredStatus": "verified-hash-match-against-anchored-archive",
+   "http": "HEAD 200",
+   "upstreamSha256": "a26124a2b188ccf910520c935c726f7364e0f5935d7a4319ebcab9c80a40e475",
+   "sourceEntry": "10130-icon-service-SQL-Database.svg",
+   "evidence": "byte-identical to entry in zip whose sha256 is anchored (see licenses/vendor-package-checksums.txt)"
+  },
+  {
+   "id": "azure-kubernetes-services",
+   "sourceUrl": "https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V25.zip",
+   "localSha256": "81954a481503057498d543a51863b2eb4673284e109662cdc421051d11dba25c",
+   "declaredStatus": "verified-hash-match-against-anchored-archive",
+   "http": "HEAD 200",
+   "upstreamSha256": "81954a481503057498d543a51863b2eb4673284e109662cdc421051d11dba25c",
+   "sourceEntry": "10023-icon-service-Kubernetes-Services.svg",
+   "evidence": "byte-identical to entry in zip whose sha256 is anchored (see licenses/vendor-package-checksums.txt)"
+  },
+  {
+   "id": "azure-storage-accounts",
+   "sourceUrl": "https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V25.zip",
+   "localSha256": "7190d3bb14ce30ce74bd0af873915830fe821e8c5f6ef6f3149e6f7cfb2aa4f7",
+   "declaredStatus": "verified-hash-match-against-anchored-archive",
+   "http": "HEAD 200",
+   "upstreamSha256": "7190d3bb14ce30ce74bd0af873915830fe821e8c5f6ef6f3149e6f7cfb2aa4f7",
+   "sourceEntry": "10086-icon-service-Storage-Accounts.svg",
+   "evidence": "byte-identical to entry in zip whose sha256 is anchored (see licenses/vendor-package-checksums.txt)"
+  },
+  {
+   "id": "azure-function-apps",
+   "sourceUrl": "https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V25.zip",
+   "localSha256": "1a6c9c108d5f63f7b78bc6fbc464059acd2eaa8c1d111e9bcd28a8b2cdf470b9",
+   "declaredStatus": "verified-hash-match-against-anchored-archive",
+   "http": "HEAD 200",
+   "upstreamSha256": "1a6c9c108d5f63f7b78bc6fbc464059acd2eaa8c1d111e9bcd28a8b2cdf470b9",
+   "sourceEntry": "10029-icon-service-Function-Apps.svg",
+   "evidence": "byte-identical to entry in zip whose sha256 is anchored (see licenses/vendor-package-checksums.txt)"
+  },
+  {
+   "id": "azure-cosmos-db",
+   "sourceUrl": "https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V25.zip",
+   "localSha256": "b6f1f2afac15762d1de44366d34984c5a3e6e58f94d9e81407ac01565212e8e3",
+   "declaredStatus": "verified-hash-match-against-anchored-archive",
+   "http": "HEAD 200",
+   "upstreamSha256": "b6f1f2afac15762d1de44366d34984c5a3e6e58f94d9e81407ac01565212e8e3",
+   "sourceEntry": "10121-icon-service-Azure-Cosmos-DB.svg",
+   "evidence": "byte-identical to entry in zip whose sha256 is anchored (see licenses/vendor-package-checksums.txt)"
+  },
+  {
+   "id": "azure-key-vaults",
+   "sourceUrl": "https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V25.zip",
+   "localSha256": "712b426f54f0fc50d0816dc79df709daa7ac5f93ccaf4e9b3527f627f6e9ad97",
+   "declaredStatus": "verified-hash-match-against-anchored-archive",
+   "http": "HEAD 200",
+   "upstreamSha256": "712b426f54f0fc50d0816dc79df709daa7ac5f93ccaf4e9b3527f627f6e9ad97",
+   "sourceEntry": "10245-icon-service-Key-Vaults.svg",
+   "evidence": "byte-identical to entry in zip whose sha256 is anchored (see licenses/vendor-package-checksums.txt)"
+  },
+  {
+   "id": "aws-EC2",
+   "sourceUrl": "https://raw.githubusercontent.com/awslabs/aws-icons-for-plantuml/v23.1/dist/Compute/EC2.png",
+   "localSha256": "7cd2bef0daa55d3fc97c03707ae3ebf1c5953043969a94e65e0b66c4d533b0ed",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "7cd2bef0daa55d3fc97c03707ae3ebf1c5953043969a94e65e0b66c4d533b0ed",
+   "match": true
+  },
+  {
+   "id": "aws-SimpleStorageService",
+   "sourceUrl": "https://raw.githubusercontent.com/awslabs/aws-icons-for-plantuml/v23.1/dist/Storage/SimpleStorageService.png",
+   "localSha256": "6715951abe7d964792afc3d36dec4e2f89e7d27df74d702ba75e575304a80d22",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "6715951abe7d964792afc3d36dec4e2f89e7d27df74d702ba75e575304a80d22",
+   "match": true
+  },
+  {
+   "id": "aws-Lambda",
+   "sourceUrl": "https://raw.githubusercontent.com/awslabs/aws-icons-for-plantuml/v23.1/dist/Compute/Lambda.png",
+   "localSha256": "c10101a20a279b47c66caaf8adb54aedaad4735a27ad54075e1d200a15af55e1",
+   "declaredStatus": "verified-hash-match",
+   "http": 200,
+   "upstreamSha256": "c10101a20a279b47c66caaf8adb54aedaad4735a27ad54075e1d200a15af55e1",
+   "match": true
+  }
+ ],
+ "summary": {
+  "total": 59,
+  "verified": 59,
+  "failed": 0
+ }
+}

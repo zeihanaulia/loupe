@@ -2,20 +2,21 @@ import { create } from "zustand";
 import {
   canonicalJson,
   fileNameOf,
-  loadScene,
   SceneParseError,
-  serializeScene,
 } from "../lib/excalidrawIO";
+import { getDocumentFormat, getDocumentFormatForPath } from "../lib/documentFormats";
 import { platform } from "../lib/platform";
 import { askConfirm } from "./promptStore";
 import type { AppState, BinaryFiles, ExcalidrawElement, OpenResult } from "../types";
-import { useWorkspace } from "./workspace";
+import { editableTabForDoc, useWorkspace } from "./workspace";
 
 export interface ApplyChangeInput {
   viewId: string;
   elements: readonly ExcalidrawElement[];
   appState: Partial<AppState>;
   files: BinaryFiles;
+  /** Native text payload for source formats (Mermaid); ignored by scenes. */
+  json?: string;
 }
 
 export interface OpenPathOptions {
@@ -32,7 +33,9 @@ interface DocumentsStore {
   openPath(path: string, opts?: OpenPathOptions): Promise<OpenResult>;
   /** Open from in-memory JSON (e.g. clipboard paste). */
   openJson(contents: string, name: string, path?: string): OpenResult;
-  applyChange(docId: string, input: ApplyChangeInput): void;
+  applyChange(docId: string, input: ApplyChangeInput): boolean;
+  /** Native text edit (Mermaid source editor); same debounced commit path. */
+  applyText(docId: string, text: string, viewId: string): boolean;
   flush(docId: string): void;
   save(docId: string): Promise<boolean>;
   saveAs(docId: string, path: string): Promise<boolean>;
@@ -48,6 +51,7 @@ interface DocumentsStore {
 }
 
 const FLUSH_DELAY_MS = 200;
+const sceneFormat = getDocumentFormat("excalidraw");
 
 type Doc = import("../types").Doc;
 
@@ -57,13 +61,27 @@ const uid = () => `doc_${Date.now().toString(36)}_${seq++}`;
 /** In-flight opens per CANALICAL path — concurrent opens share one load. */
 const inFlightOpens = new Map<string, Promise<OpenResult>>();
 
-/** Pending (pre-debounce) scene state per doc. */
+/** Order all writes for a document, including Save As, by request. */
+const saveQueues = new Map<string, Promise<boolean>>();
+function serializeSave(docId: string, run: () => Promise<boolean>): Promise<boolean> {
+  const previous = saveQueues.get(docId);
+  const current = previous ? previous.catch(() => false).then(run) : run();
+  saveQueues.set(docId, current);
+  void current.then(
+    () => { if (saveQueues.get(docId) === current) saveQueues.delete(docId); },
+    () => { if (saveQueues.get(docId) === current) saveQueues.delete(docId); },
+  );
+  return current;
+}
+
+/** Pending (pre-debounce) content state per doc. */
 const pending = new Map<
   string,
   {
     elements: readonly ExcalidrawElement[];
     appState: Partial<AppState>;
     files: BinaryFiles;
+    json?: string;
     originViewId: string;
     timer: ReturnType<typeof setTimeout>;
   }
@@ -84,7 +102,7 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
     clearTimeout(p.timer);
     const doc = get().docs[docId];
     if (!doc) return false;
-    const json = serializeScene(p.elements, p.appState, p.files);
+    const json = getDocumentFormat(doc.formatId).serialize(p);
     // Canonical compare: serializer key-order differs between restore()
     // and onChange() paths, so raw string equality flagged clean documents
     // as dirty (and would starve nothing less than the close flow).
@@ -118,8 +136,9 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
     const existing = Object.values(get().docs).find((d) => d.path === path);
     if (existing) return { docId: existing.id, alreadyOpen: true };
     try {
+      const format = getDocumentFormatForPath(path);
       const contents = await platform.readText(path);
-      const scene = loadScene(contents);
+      const scene = format.load(contents);
       const info = await platform.fileInfo(path);
 
       // Crash-recovery: prefer a newer draft over the on-disk file.
@@ -128,7 +147,7 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
       const draft = await platform.draftLoad(path);
       if (draft) {
         try {
-          const draftScene = loadScene(draft);
+          const draftScene = format.load(draft);
           if (canonicalJson(draftScene.json) !== canonicalJson(scene.json)) {
             loaded = draftScene;
             dirty = true;
@@ -136,7 +155,9 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
             await platform.draftDelete(path);
           }
         } catch {
-          await platform.draftDelete(path);
+          // A future-version or damaged draft may contain the only copy of
+          // unsaved work. Preserve it and fail closed instead of deleting it.
+          throw new SceneParseError("Recovery draft could not be read; it was preserved.");
         }
       }
 
@@ -144,6 +165,7 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
         id: uid(),
         path,
         name: fileNameOf(path),
+        formatId: format.id,
         elements: loaded.elements,
         appState: loaded.appState,
         files: loaded.files,
@@ -175,9 +197,59 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
       elements: input.elements,
       appState: input.appState,
       files: input.files,
+      json: input.json,
       originViewId: input.viewId,
       timer,
     });
+  }
+
+  /** Editable-view guard shared by scene and text change paths. */
+  function canEditView(docId: string, viewId: string): boolean {
+    if (!get().docs[docId]) return false;
+    const tabs = useWorkspace.getState().tabs;
+    const tabId = viewId.startsWith("view_") ? viewId.slice(5) : null;
+    if (tabId?.startsWith("tab_") && tabs[tabId]?.docId !== docId) return false;
+    if (tabId && tabs[tabId]?.docId === docId && editableTabForDoc(tabs, docId) !== tabId) {
+      return false;
+    }
+    return true;
+  }
+
+  async function saveDocument(docId: string): Promise<boolean> {
+    const doc = get().docs[docId];
+    if (!doc || !doc.path) return false;
+    get().flush(docId);
+    const fresh = get().docs[docId];
+    if (!fresh) return false;
+    if (await get().checkExternal(docId)) {
+      const ok = await askConfirm(
+        `"${fresh.name}" was modified on disk since you opened it.\n\nOverwrite the file on disk with your version?`,
+        "Overwrite",
+        "Cancel",
+      );
+      if (!ok) return false;
+    }
+    try {
+      await platform.saveTextAtomic(fresh.path, fresh.json);
+      const info = await platform.fileInfo(fresh.path);
+      get().flush(docId);
+      const latest = get().docs[docId];
+      if (!latest) return true;
+      const dirty = canonicalJson(latest.json) !== canonicalJson(fresh.json);
+      set({
+        docs: {
+          ...get().docs,
+          [docId]: { ...latest, savedJson: fresh.json, dirty, mtime: info?.mtimeMs ?? Date.now(), externalModified: false },
+        },
+      });
+      if (dirty) syncDraft(docId);
+      else await platform.draftDelete(fresh.path);
+      await platform.addRecentFile(fresh.path);
+      return true;
+    } catch (err) {
+      set({ error: `Save failed: ${String(err)}` });
+      return false;
+    }
   }
 
   return {
@@ -213,11 +285,12 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
 
     openJson(contents, name, path = "") {
       try {
-        const scene = loadScene(contents);
+        const scene = sceneFormat.load(contents);
         const doc: Doc = {
           id: uid(),
           path,
           name,
+          formatId: sceneFormat.id,
           elements: scene.elements,
           appState: scene.appState,
           files: scene.files,
@@ -240,84 +313,84 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
     },
 
     applyChange(docId, input) {
-      if (!get().docs[docId]) return;
+      // Ignore callbacks from an editor view that has already been removed.
+      if (!canEditView(docId, input.viewId)) return false;
       scheduleCommit(docId, input);
+      return true;
+    },
+
+    applyText(docId, text, viewId) {
+      const doc = get().docs[docId];
+      if (!doc || doc.formatId !== "mermaid" || !canEditView(docId, viewId)) return false;
+      scheduleCommit(docId, {
+        viewId,
+        elements: [],
+        appState: {},
+        files: {},
+        json: text,
+      });
+      return true;
     },
 
     flush(docId) {
       commitPending(docId);
     },
 
-    async save(docId) {
-      const doc = get().docs[docId];
-      if (!doc || !doc.path) return false;
-      get().flush(docId);
-      const fresh = get().docs[docId];
-      if (!fresh) return false;
-
-      // Never silently overwrite external modifications.
-      if (await get().checkExternal(docId)) {
-        const ok = await askConfirm(
-          `"${fresh.name}" was modified on disk since you opened it.\n\nOverwrite the file on disk with your version?`,
-          "Overwrite",
-          "Cancel",
-        );
-        if (!ok) return false;
-      }
-      try {
-        await platform.saveTextAtomic(fresh.path, fresh.json);
-        const info = await platform.fileInfo(fresh.path);
-        set({
-          docs: {
-            ...get().docs,
-            [docId]: {
-              ...fresh,
-              savedJson: fresh.json,
-              dirty: false,
-              mtime: info?.mtimeMs ?? Date.now(),
-              externalModified: false,
-            },
-          },
-        });
-        await platform.draftDelete(fresh.path);
-        await platform.addRecentFile(fresh.path);
-        return true;
-      } catch (err) {
-        set({ error: `Save failed: ${String(err)}` });
-        return false;
-      }
+    save(docId) {
+      return serializeSave(docId, () => saveDocument(docId));
     },
 
-    async saveAs(docId, path) {
+    saveAs(docId, path) {
+      return serializeSave(docId, async () => {
       const doc = get().docs[docId];
       if (!doc || !path) return false;
+      try {
+      if (getDocumentFormatForPath(path).id !== doc.formatId) {
+        set({ error: "Save As failed: destination extension must match the document format." });
+        return false;
+      }
+      const destination = await platform.canonicalize(path);
+      if (getDocumentFormatForPath(destination).id !== doc.formatId) {
+        set({ error: "Save As failed: destination extension must match the document format." });
+        return false;
+      }
+      if (destination === doc.path) return saveDocument(docId);
+      if (Object.values(get().docs).some((other) => other.id !== docId && other.path === destination)) {
+        set({ error: "Save As failed: destination is already open in another document." });
+        return false;
+      }
       get().flush(docId);
       const fresh = get().docs[docId];
       if (!fresh) return false;
-      try {
-        await platform.saveTextAtomic(path, fresh.json);
-        const info = await platform.fileInfo(path);
+        await platform.saveTextAtomic(destination, fresh.json);
+        const info = await platform.fileInfo(destination);
+        get().flush(docId);
+        const latest = get().docs[docId];
+        if (!latest) return true;
+        const dirty = canonicalJson(latest.json) !== canonicalJson(fresh.json);
         set({
           docs: {
             ...get().docs,
             [docId]: {
-              ...fresh,
-              path,
-              name: fileNameOf(path),
+              ...latest,
+              path: destination,
+              name: fileNameOf(destination),
               savedJson: fresh.json,
-              dirty: false,
+              dirty,
               mtime: info?.mtimeMs ?? Date.now(),
               externalModified: false,
             },
           },
         });
-        await platform.draftDelete(doc.path);
-        await platform.addRecentFile(path);
+        if (dirty) syncDraft(docId);
+        else await platform.draftDelete(doc.path);
+        await platform.addRecentFile(destination);
         return true;
       } catch (err) {
         set({ error: `Save As failed: ${String(err)}` });
         return false;
       }
+      });
     },
 
     async saveActive() {
@@ -340,6 +413,8 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
         if (saveFirst) {
           const saved = await get().save(docId);
           if (!saved) return; // user cancelled the save/overwrite dialog
+          get().flush(docId);
+          if (get().docs[docId]?.dirty) return; // edits arrived during save
         } else {
           // "Don't Save" — drop the draft so it doesn't resurrect later.
           await platform.draftDelete(fresh.path);
@@ -356,7 +431,7 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
       pending.delete(docId);
       try {
         const contents = await platform.readText(doc.path);
-        const scene = loadScene(contents);
+        const scene = getDocumentFormat(doc.formatId).load(contents);
         const info = await platform.fileInfo(doc.path);
         await platform.draftDelete(doc.path);
         set({

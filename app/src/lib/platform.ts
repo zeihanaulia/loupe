@@ -215,7 +215,7 @@ export const tauriPlatform: LoupePlatform = {
   canonicalize: (path) => tauri<string>("canonical_path", { path }),
   async openFileDialog(opts) {
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const extensions = opts?.extensions ?? ["excalidraw"];
+    const extensions = opts?.extensions ?? ["excalidraw", "mmd", "mermaid"];
     const result = await open({
       multiple: true,
       filters: [{ name: "Files", extensions }],
@@ -227,7 +227,7 @@ export const tauriPlatform: LoupePlatform = {
     const { save } = await import("@tauri-apps/plugin-dialog");
     return save({
       defaultPath: suggestedName,
-      filters: [{ name: "Excalidraw", extensions: ["excalidraw"] }],
+      filters: [{ name: "Documents", extensions: ["excalidraw", "mmd", "mermaid"] }],
     });
   },
   async alert(message) {
@@ -330,6 +330,7 @@ declare global {
       __setPending: (paths: string[]) => void;
       __queueOpenDialog: (paths: string[]) => void;
       __state: () => {
+        viewFiles: Record<string, { dataURL: string }>;
         docs: Array<{
           name: string;
           path: string;

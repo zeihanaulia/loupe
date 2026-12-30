@@ -2,15 +2,20 @@
 
 ## About this project
 
-**Loupe** is a desktop app (macOS-first) for **opening and viewing `.excalidraw` files** — a viewer, not a full editor. Roadmap: draw.io (`.drawio`) support.
+**Loupe** is a macOS-first visual thinking workspace. The existing app opens
+and edits `.excalidraw` documents and mind maps; the approved product direction
+extends it incrementally to a multi-engine architecture and process workspace.
+Planned capabilities are not claims of current implementation.
 
-Status: **v1 implemented** (see `app/`). Stack: **Tauri v2 + Rust** (web frontend in WKWebView, Rust backend for file I/O) — see `ROADMAP.md` for implications and implementation order. Existing foundations:
+Status: an initial Excalidraw app exists (see `app/`); native compatibility
+and document integrity still need the Phase 0 audit. Stack: **Tauri v2 +
+Rust** with a React frontend in WKWebView.
 
 | File | Role |
 | --- | --- |
 | `app/` | Tauri v2 + React + `@excalidraw/excalidraw` app — unit tests (Vitest), e2e (Playwright), native smoke test (`app/scripts/native-smoke.sh`) |
 | `DESIGN-SYSTEM.md` | **Single source of truth** for visual & interaction decisions (based on Apple HIG) — tokens are mapped to `app/src/styles/tokens.css` |
-| `ROADMAP.md` | v1/v2 scope — v1 = "open, view, navigate, export" + **tabs & split view** (headline feature) + **mind mapping** (approved v1.1 feature, `app/src/mindmap/`); do not add features beyond this without a roadmap revision |
+| `ROADMAP.md` | Historical and planned milestones; see `docs/multi-engine-workspace-spec.md` for the draft architecture contract and `tasks/` for phases and gates |
 | `.opencode/skills/` | Project-local OpenCode skills (see §Skills) |
 
 ## Mandatory rules
@@ -56,4 +61,6 @@ loupe/
 - `npm run test` — unit tests (Vitest)
 - `npm run test:e2e` — Playwright e2e (starts the dev server automatically on port 5199)
 - `npm run tauri build -- --bundles app` — build the .app bundle
-- `zsh scripts/native-smoke.sh` — native smoke test (file association + single instance + atomic save)
+- **Do not run `zsh scripts/native-smoke.sh` against a user session:** it can
+  modify real application data and terminate Loupe. Use it only after an
+  isolated test harness has been implemented and verified.

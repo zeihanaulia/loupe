@@ -1,7 +1,9 @@
 import { useWorkspace } from "../store/workspace";
+import { useDocuments } from "../store/documents";
 import type { GroupState } from "../types";
 import { TabBar } from "./TabBar";
 import { EditorPane } from "./EditorPane";
+import { MermaidEditor } from "./MermaidEditor";
 import { EmptyState } from "./EmptyState";
 
 interface Props {
@@ -18,7 +20,7 @@ export function GroupView({ group }: Props) {
     <div
       className={`group${isActive ? "" : " group-inactive"}`}
       data-group={group.id}
-      onMouseDown={() => {
+      onPointerDownCapture={() => {
         if (!isActive) useWorkspace.getState().activateGroup(group.id);
       }}
     >
@@ -29,7 +31,7 @@ export function GroupView({ group }: Props) {
           const tab = useWorkspace.getState().tabs[tabId];
           if (!tab) return null;
           return (
-            <EditorPane
+            <TabEditor
               key={tabId}
               tabId={tabId}
               docId={tab.docId}
@@ -41,4 +43,23 @@ export function GroupView({ group }: Props) {
       </div>
     </div>
   );
+}
+
+/** Route a tab to the editor registered for its document format. */
+function TabEditor({
+  tabId,
+  docId,
+  visible,
+  active,
+}: {
+  tabId: string;
+  docId: string;
+  visible: boolean;
+  active: boolean;
+}) {
+  const formatId = useDocuments((s) => s.docs[docId]?.formatId ?? "excalidraw");
+  if (formatId === "mermaid") {
+    return <MermaidEditor tabId={tabId} docId={docId} visible={visible} active={active} />;
+  }
+  return <EditorPane tabId={tabId} docId={docId} visible={visible} active={active} />;
 }
