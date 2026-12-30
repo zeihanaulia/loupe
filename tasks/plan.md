@@ -4,6 +4,16 @@ Status: **Request changes**; Phase 0 safety/regression is authorized. The
 architecture direction is approved, not the complete implementation plan.
 Contract: `docs/multi-engine-workspace-spec.md`.
 
+> **Authorization note (2026-12-30, pre-merge audit).** The repository owner
+> explicitly directed finalizing and merging the existing branch
+> (`feat/multi-engine-workspace`) via a reviewed PR after a full audit. This
+> merges the already-implemented slices (shape libraries, optional packs,
+> Mermaid source engine + limited preview, format registry) under that
+> instruction; it is **not** a self-granted checkpoint pass. The checkpoints
+> below (0.2–0.6 and the Phase 1 plan review) remain OPEN: nothing beyond the
+> merged slices — and no further Phase 2+ engine work — is authorized by this
+> merge. New engines must still go through their checkpoint review first.
+
 ## Dependency order
 
 0. **Stabilization:** application integrity and regression, proportionate

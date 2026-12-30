@@ -15,7 +15,7 @@ planned, not yet implemented; see `ROADMAP.md` and
 
 ## Features
 
-- **Open from anywhere** — double-click a `.excalidraw` file (file association), drag-and-drop, native open dialog, paste from clipboard. Opening a second file reuses the running app (single instance); opening an already-open file focuses its existing tab.
+- **Open from anywhere** — double-click a `.excalidraw`, `.mmd` or `.mermaid` file (file associations), drag-and-drop, native open dialog, paste from clipboard. Opening a second file reuses the running app (single instance); opening an already-open file focuses its existing tab.
 - **Multi-document workspace** — tabs with filenames and unsaved-change indicators, reorder by drag-and-drop, move tabs between editor groups, split horizontally/vertical, resize/merge/close groups, multiple synchronized views of the same document, independent zoom/pan per pane, undo/redo history preserved when switching tabs, full workspace restore after restart.
 - **Native macOS integration** — native menus (File/Edit/View/Window with Open Recent), platform keyboard shortcuts, `.excalidraw` file association (`CFBundleDocumentTypes` + `UTImportedTypeDeclarations`), cold-start and running-instance file-open handling.
 - **Document integrity** — official Excalidraw load/restore/serialize APIs, atomic file writes (temp + fsync + rename), crash-recovery drafts, unsaved-change confirmation, and external-modification detection that **never silently overwrites**.
@@ -23,26 +23,24 @@ planned, not yet implemented; see `ROADMAP.md` and
 - **Appearance** — System / Light / Dark without touching system settings (View ▸ Appearance, or right-click the canvas). The canvas is WYSIWYG: Excalidraw's dark-mode inversion filter is disabled.
 - **Export** — PNG and SVG.
 - **Local SVG import** — validates and sanitizes an SVG before embedding it
-  into the active editable Excalidraw document. The technology catalog and
-  optional downloadable packs are not implemented yet.
-- **Shapes sidebar** — search ten unbranded infrastructure/technology symbols and click
-  or drag them onto an editable Excalidraw canvas. SVG import is also in the
-  sidebar; inserted symbols are embedded on save. More shapes lets you enable
-  the bundled Infrastructure, Network and security, and Technology basics
-  groups offline. Technology basics contains three original MIT-licensed SVGs;
-  their source, byte sizes and SHA-256 values are tracked in the local manifest.
-  An optional Lucide infrastructure collection (eight icons, ISC) can be
-  installed explicitly; each SVG is checked before local storage and the
-  collection works offline afterward. A separate five-icon Devicon technology
-  collection and six-icon Devicon operations collection are available by
-  explicit download under the repository's MIT license. Brand trademarks
-  remain with their owners; follow their policies.
-  Full vendor packs are not yet available.
-- **Mermaid source editor (`.mmd`)** — second engine: open, edit, save and
-  reopen native Mermaid source through the same document lifecycle (drafts,
-  conflict detection, read-only split views). Source only — diagram rendering
-  and syntax validation are not implemented yet; PNG/SVG export stays
-  Excalidraw-only.
+  into the active editable Excalidraw document.
+- **Shapes sidebar** — search the bundled catalog and click or drag shapes
+  onto an editable Excalidraw canvas; inserted SVG symbols are embedded on
+  save. Groups: General (native editable rectangle, rounded rectangle,
+  ellipse, diamond, line, arrow and text), Infrastructure, Network and
+  security, Technology basics, Flowchart, UML basics and Network devices —
+  all unbranded and offline. More shapes manages libraries. Optional
+  explicitly-installed packs (Lucide sample + infrastructure under ISC,
+  Devicon technology + operations subsets under MIT) verify each asset's
+  size and SHA-256 before an atomic install, re-verify on load, and work
+  offline; brand trademarks remain with their owners. Full vendor packs are
+  not yet available.
+- **Mermaid source editor (`.mmd` / `.mermaid`)** — second engine: open,
+  edit, save and reopen native Mermaid source through the same document
+  lifecycle (drafts, conflict detection, read-only split views). An optional
+  offline preview covers only linear flowcharts (TD/TB/BT/LR/RL, plain
+  labels) and explains itself when syntax is unsupported; full rendering and
+  validation are not implemented. PNG/SVG export stays Excalidraw-only.
 - **Offline core** — document editing and bundled assets must work without a
   network. Future updates or optional downloads require explicit user action.
 

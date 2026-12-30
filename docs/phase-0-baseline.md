@@ -2,6 +2,26 @@
 
 ## Latest application-level update
 
+Pre-merge audit (2026-12-30, code review + security review). Resolved:
+(P1) crash-recovery drafts are now written through a Rust command using the
+same temp+fsync+rename path as document saves, and an unreadable draft no
+longer blocks opening the file — a dialog offers opening from disk (draft
+removed on consent, preserved on cancel); (P2) `canEditView` is fail-closed
+for unknown view ids (regression-tested; the old fail-open hole had leaked
+into four race tests, which now use real editable-tab ids); (P2) Save As
+always deletes the superseded draft at the old path; (P2) the pane registry
+unregisters unconditionally on unmount (no per-tab API leak); (P2) SVG
+import on a non-Excalidraw document shows an error instead of a silent
+no-op; (P2) `read_text` refuses files above 64 MB before buffering; plus
+smaller fixes (smoke hook gated to dev builds via the real editable tab,
+`data-readonly` on Mermaid panes, sanitize-from-serialized-DOM, HTML5 drop
+fallback routes `.mmd`/`.mermaid`, `--type-code-line-height` token,
+association role Editor). Deferred as follow-ups (documented in the merge
+PR): Tauri CSP + IPC command scoping, per-format save filters, optional-pack
+removal UI, draft-key hashing, pack-installer dedup, and the inherited
+`@excalidraw/excalidraw` npm advisories. Native WKWebView verification
+remains NOT RUN per `phase-0-native-isolation-design.md`.
+
 The bundled Infrastructure library adds six generic, unbranded symbols:
 virtual machine, object storage, cloud function, cluster, monitoring and
 cache. Existing infrastructure selections automatically include them, so no
