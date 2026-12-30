@@ -28,6 +28,9 @@ export interface LoupePlatform {
   alert(message: string): Promise<void>;
   recentFiles(): Promise<string[]>;
   addRecentFile(path: string): Promise<void>;
+  removeRecentFile(path: string): Promise<void>;
+  /** True rename: move on disk; refuses to overwrite an existing destination. */
+  rename(src: string, dst: string): Promise<void>;
   workspaceSnapshot(): Promise<string | null>;
   saveWorkspaceSnapshot(json: string): Promise<void>;
   revealInFinder(path: string): Promise<void>;
@@ -37,6 +40,8 @@ export interface LoupePlatform {
   draftSave(key: string, contents: string): Promise<void>;
   draftLoad(key: string): Promise<string | null>;
   draftDelete(key: string): Promise<void>;
+  /** True if two document paths address the same platform draft. */
+  sameDraftKey(a: string, b: string): boolean;
   /** Test hooks — only implemented by the browser platform. */
   __seed?(path: string, contents: string): void;
   __touch?(path: string): void;
@@ -148,6 +153,22 @@ export const browserPlatform: LoupePlatform = {
     list.unshift(path);
     writeJson(RECENT_KEY, list.slice(0, 12));
   },
+  async removeRecentFile(path) {
+    writeJson(RECENT_KEY, readJson<string[]>(RECENT_KEY, []).filter((p) => p !== path));
+  },
+  async rename(src, dst) {
+    const all = fs.all();
+    if (!(src in all)) throw new Error(`File not found: ${src}`);
+    if (dst in all) throw new Error("Destination already exists.");
+    const meta = fs.meta();
+    all[dst] = all[src];
+    delete all[src];
+    writeJson(FS_KEY, all);
+    // A real rename preserves the file's modification time.
+    meta[dst] = meta[src] ?? { mtimeMs: Date.now() };
+    delete meta[src];
+    writeJson(META_KEY, meta);
+  },
   async workspaceSnapshot() {
     return localStorage.getItem(WORKSPACE_KEY);
   },
@@ -178,6 +199,7 @@ export const browserPlatform: LoupePlatform = {
   async draftDelete(key) {
     localStorage.removeItem(DRAFT_PREFIX + key);
   },
+  sameDraftKey: (a, b) => a === b,
   /* test hooks (browser only) */
   __seed: (path, contents) => fs.seed(path, contents),
   __touch: (path) => fs.touch(path),
@@ -258,6 +280,20 @@ export const tauriPlatform: LoupePlatform = {
       /* menu rebuild is non-critical */
     });
   },
+  async removeRecentFile(path) {
+    const { Store } = await import("@tauri-apps/plugin-store");
+    const store = await Store.load("loupe.json");
+    const recent = ((await store.get<string[]>("recent")) ?? []).filter(
+      (p) => p !== path,
+    );
+    await store.set("recent", recent);
+    await store.save();
+    const { invoke } = await import("@tauri-apps/api/core");
+    void invoke("set_recent_files", { paths: recent }).catch(() => {
+      /* menu rebuild is non-critical */
+    });
+  },
+  rename: (src, dst) => tauri<void>("rename_file", { src, dst }),
   async workspaceSnapshot() {
     const { Store } = await import("@tauri-apps/plugin-store");
     const store = await Store.load("loupe.json");
@@ -287,7 +323,7 @@ export const tauriPlatform: LoupePlatform = {
     );
     try {
       return await readTextFile(
-        `${key.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`,
+        `${nativeDraftKey(key)}.json`,
         { baseDir: BaseDirectory.AppData },
       );
     } catch {
@@ -295,7 +331,13 @@ export const tauriPlatform: LoupePlatform = {
     }
   },
   draftDelete: (key) => tauri<void>("draft_delete", { key }),
+  sameDraftKey: (a, b) => nativeDraftKey(a) === nativeDraftKey(b),
 };
+
+/** Match Rust's character-by-character flattening, including Unicode. */
+function nativeDraftKey(key: string): string {
+  return key.replace(/[^a-zA-Z0-9._-]/gu, "_");
+}
 
 export const platform: LoupePlatform = isTauri ? tauriPlatform : browserPlatform;
 

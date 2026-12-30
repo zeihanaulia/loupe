@@ -102,6 +102,13 @@ test.describe("ui capture", () => {
     await page.reload();
     await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
     await shot(page, "11-dark");
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const inspector = page.getByRole("button", { name: "Toggle Inspector (⇧⌘I)" });
+    if (await inspector.getAttribute("aria-pressed") !== "true") await inspector.click();
+    await page.getByRole("button", { name: "More shapes" }).click();
+    await shot(page, "14-libraries-dark-1920x1080");
+    await page.getByRole("button", { name: "Back to Shapes" }).click();
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ colorScheme: "light" });
     await page.reload();
     await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
@@ -112,5 +119,26 @@ test.describe("ui capture", () => {
       await page.setViewportSize({ width: w, height: h });
       await shot(page, `13-editor-${w}x${h}`);
     }
+
+    // 15. quick connect chooser (explicit shape choice, no auto-connect)
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openScene(page);
+    const pane = page.locator(".pane.active");
+    await page.getByRole("button", { name: "Insert Database" }).dragTo(pane, { targetPosition: { x: 260, y: 340 } });
+    await page.getByRole("button", { name: "Insert Server", exact: true }).dragTo(pane, { targetPosition: { x: 640, y: 340 } });
+    const paneBox = (await pane.boundingBox())!;
+    await page.mouse.click(paneBox.x + 260, paneBox.y + 340);
+    await page.getByRole("button", { name: "Connect right" }).click();
+    await expect(page.getByRole("dialog", { name: "What comes next" })).toBeVisible();
+    await shot(page, "15-quick-connect-chooser");
+
+    // 16. mind map topic keeps its own add-child control (no handle overlap)
+    await page.keyboard.press("Escape");
+    await openScene(page);
+    await pane.click({ button: "right", position: { x: 640, y: 460 } });
+    await page.locator(".context-menu").locator('[data-menu-id="mm-new"]').click();
+    await expect(page.getByRole("button", { name: "Add child topic" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Connect (top|right|bottom|left)/ })).toHaveCount(0);
+    await shot(page, "16-mindmap-topic-controls");
   });
 });

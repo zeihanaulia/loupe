@@ -101,6 +101,51 @@ fn draft_delete(app: AppHandle, key: String) -> Result<(), String> {
     }
 }
 
+/// True rename for the document title: move on disk, never overwrite an
+/// existing destination (silent data loss guard).
+#[tauri::command]
+fn rename_file(src: String, dst: String) -> Result<(), String> {
+    let source = std::path::Path::new(&src);
+    let destination = std::path::Path::new(&dst);
+    if !source.is_absolute()
+        || !destination.is_absolute()
+        || source.parent() != destination.parent()
+        || source.file_name().is_none()
+        || destination.file_name().is_none()
+        || source.extension() != destination.extension()
+    {
+        return Err("Rename requires paths in the same directory with the same extension.".into());
+    }
+    rename_without_replacement(source, destination)
+        .map_err(|e| format!("Cannot rename {src} to {dst}: {e}"))
+}
+
+#[cfg(target_os = "macos")]
+fn rename_without_replacement(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+    let src = std::ffi::CString::new(src.as_os_str().as_bytes())?;
+    let dst = std::ffi::CString::new(dst.as_os_str().as_bytes())?;
+    // RENAME_EXCL checks and moves in one filesystem operation, including
+    // dangling symlinks. A separate exists() check permits data-loss races.
+    let result = unsafe { libc::renamex_np(src.as_ptr(), dst.as_ptr(), libc::RENAME_EXCL) };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn rename_without_replacement(
+    _src: &std::path::Path,
+    _dst: &std::path::Path,
+) -> std::io::Result<()> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "Safe rename is currently available only on macOS.",
+    ))
+}
+
 /// Atomic write: temp file in the same directory + fsync + rename, so a
 /// crash mid-write can never truncate the original document.
 fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
@@ -509,6 +554,7 @@ pub fn run() {
             read_text,
             draft_save,
             draft_delete,
+            rename_file,
             save_text_atomic,
             save_bytes_b64,
             file_info,
@@ -565,6 +611,115 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rename_rejects_cross_directory_or_extension() {
+        let dir = scratch("rename-invalid");
+        let source = dir.join("source.excalidraw");
+        let subdir = dir.join("other");
+        std::fs::create_dir_all(&subdir).unwrap();
+        std::fs::write(&source, "original").unwrap();
+        let cross_directory = subdir.join("destination.excalidraw");
+        let wrong_extension = dir.join("destination.mmd");
+        for destination in [&cross_directory, &wrong_extension] {
+            assert!(rename_file(
+                source.display().to_string(),
+                destination.display().to_string()
+            )
+            .is_err());
+            assert!(!destination.exists());
+        }
+        assert_eq!(std::fs::read_to_string(source).unwrap(), "original");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn concurrent_renames_never_replace_a_winner() {
+        let dir = scratch("rename-race");
+        let a = dir.join("a.excalidraw");
+        let b = dir.join("b.excalidraw");
+        let destination = dir.join("result.excalidraw");
+        std::fs::write(&a, "a").unwrap();
+        std::fs::write(&b, "b").unwrap();
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(3));
+        let workers: Vec<_> = [a.clone(), b.clone()]
+            .into_iter()
+            .map(|source| {
+                let barrier = barrier.clone();
+                let destination = destination.clone();
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    rename_file(
+                        source.display().to_string(),
+                        destination.display().to_string(),
+                    )
+                })
+            })
+            .collect();
+        barrier.wait();
+        let successes = workers
+            .into_iter()
+            .map(|worker| worker.join().unwrap())
+            .filter(Result::is_ok)
+            .count();
+        assert_eq!(successes, 1);
+        let winner = std::fs::read_to_string(&destination).unwrap();
+        let remaining = if a.exists() { &a } else { &b };
+        let loser = std::fs::read_to_string(remaining).unwrap();
+        assert_ne!(winner, loser);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn rename_file_refuses_a_dangling_symlink_destination() {
+        use std::os::unix::fs::symlink;
+        let dir = scratch("rename-dangling");
+        let source = dir.join("source.excalidraw");
+        let destination = dir.join("destination.excalidraw");
+        let missing = dir.join("missing.excalidraw");
+        std::fs::write(&source, "source contents").unwrap();
+        symlink(&missing, &destination).unwrap();
+        let result = rename_file(
+            source.display().to_string(),
+            destination.display().to_string(),
+        );
+        assert!(
+            result.is_err(),
+            "a dangling symlink must count as an existing destination"
+        );
+        assert_eq!(std::fs::read_to_string(&source).unwrap(), "source contents");
+        assert_eq!(std::fs::read_link(&destination).unwrap(), missing);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rename_file_moves_without_duplicates_and_refuses_collisions() {
+        let dir = scratch("rename");
+        let a = dir.join("a.excalidraw");
+        let b = dir.join("b.excalidraw");
+        std::fs::write(&a, "content-a").unwrap();
+        // Normal move: source gone, destination holds the bytes.
+        rename_file(a.display().to_string(), b.display().to_string()).unwrap();
+        assert!(!a.exists(), "source must not remain after a true rename");
+        assert_eq!(std::fs::read_to_string(&b).unwrap(), "content-a");
+        // Collision: refused, destination untouched.
+        let c = dir.join("c.excalidraw");
+        std::fs::write(&c, "content-c").unwrap();
+        let result = rename_file(c.display().to_string(), b.display().to_string());
+        assert!(result.is_err(), "existing destination must be refused");
+        assert_eq!(std::fs::read_to_string(&b).unwrap(), "content-a");
+        assert_eq!(std::fs::read_to_string(&c).unwrap(), "content-c");
+        // Missing source: refused.
+        let missing = dir.join("missing.excalidraw");
+        assert!(rename_file(
+            missing.display().to_string(),
+            dir.join("x.excalidraw").display().to_string()
+        )
+        .is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn draft_writes_are_atomic_and_key_flattening_matches_the_frontend() {

@@ -26,6 +26,7 @@ test("canvas background: palette offers colors beyond black, WYSIWYG, persisted"
   await expect(swatches).toHaveCount(9); // 7 light + 2 non-black darks
 
   // initial document background is white, shown as-is (no inversion)
+  await expect(page.locator(".excalidraw canvas").first()).toBeVisible();
   expect(await canvasPixel(page)).toEqual([255, 255, 255, 255]);
 
   // pick the cream color → canvas actually becomes cream

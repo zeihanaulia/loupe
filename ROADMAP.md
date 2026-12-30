@@ -2,23 +2,23 @@
 
 > Derived from the research report `reports/Loupe viewer project research.md` (Dec 28, 2026) with one amendment: **tabs + split view were promoted to the v1 headline feature** (user decision, Dec 28, 2026).
 
-**Status (Dec 30, 2026, post-audit):** the multi-engine branch was audited
-(code review + security review) before merge; all P0/P1 findings are resolved.
-Independent verification on the final state: **124/124 Vitest unit tests,
-51/51 Playwright browser tests, 9/9 Rust unit tests, `cargo clippy` clean,
-`cargo fmt --check` clean, TypeScript typecheck, production frontend build,
-and a release bundle build** (all run Dec 30, 2026; per-slice evidence in
-`docs/phase-0-baseline.md` "Latest application-level update"). Bundled shape
+**Status (Dec 30, 2026):** the multi-engine branch (`119a343`) and initial
+editor shell (PR #3, `7ee0955`) were merged. Follow-up PR #4 remains open:
+its reference-based visual assessment records material differences and native
+acceptance is outstanding. The owner-provided references are stored locally,
+not committed; see `docs/ui-parity/comparison.md` and `docs/ui-parity.md`.
+The reported disappearing-connector case has not yet been reproduced.
+Bundled shape
 libraries plus explicitly installed optional icon packs are live in the
 Shapes sidebar; Mermaid (`.mmd`/`.mermaid`) is a registered second format
 with an optional, deliberately limited offline preview. Full Mermaid
 rendering, BPMN/DMN, `.drawio`, Quick Look, PDF export, auto-update and
 notarization remain outstanding, and native WKWebView interactions are still
 verified only through browser-equivalent tests, not on-device. Known
-hardening debt (inherited or deferred, tracked in the merge PR): Tauri CSP is
-null and custom IPC file commands are unscoped; `npm audit` reports 12
-advisories in the inherited `@excalidraw/excalidraw` dependency tree with no
-non-breaking fix available.
+hardening debt (inherited or deferred): Tauri CSP is null and custom IPC
+file commands are unscoped; `npm audit` reports 12 advisories in the
+inherited `@excalidraw/excalidraw` dependency tree with no non-breaking fix
+available.
 
 ## Scope principles
 

@@ -50,22 +50,22 @@ export function ZoomControls() {
 
   return (
     <div className="zoom-controls" role="group" aria-label="Zoom controls">
-      <button className="zoom-button" aria-label="Zoom out" title="Zoom out" onClick={() => centeredZoom((zoom ?? 1) / 1.2)}>
+      <button className="shell-zoom-button" aria-label="Zoom out" title="Zoom out" onClick={() => centeredZoom((zoom ?? 1) / 1.2)}>
         <IconZoomOut />
       </button>
       <button
-        className="zoom-value"
+        className="shell-zoom-value"
         aria-label={`Zoom ${percent}, reset to 100%`}
         title="Reset zoom to 100%"
         onClick={() => centeredZoom(1)}
       >
         {percent}
       </button>
-      <button className="zoom-button" aria-label="Zoom in" title="Zoom in" onClick={() => centeredZoom((zoom ?? 1) * 1.2)}>
+      <button className="shell-zoom-button" aria-label="Zoom in" title="Zoom in" onClick={() => centeredZoom((zoom ?? 1) * 1.2)}>
         <IconZoomIn />
       </button>
       <button
-        className="zoom-button"
+        className="shell-zoom-button"
         aria-label="Zoom to fit"
         title="Zoom to fit (Shift+1)"
         onClick={() =>

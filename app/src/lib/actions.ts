@@ -52,22 +52,15 @@ export async function saveAsActive(): Promise<void> {
   if (path) await useDocuments.getState().saveAs(id, path);
 }
 
-/** Rename the active document's file in place (same directory, same format). */
+/**
+ * True rename of the active document's file: the file MOVES on disk (no
+ * duplicate left behind), collisions and cross-format targets are refused
+ * with a visible error, drafts and recents follow the document. Content and
+ * dirty state are untouched — this is not Save As.
+ */
 export async function renameActiveDoc(rawName: string): Promise<boolean> {
-  const ws = useWorkspace.getState();
-  const group = ws.groups.find((g) => g.id === ws.activeGroupId);
-  const tabId = group?.activeTabId;
-  const docId = tabId ? ws.tabs[tabId]?.docId : null;
-  const doc = docId ? useDocuments.getState().docs[docId] : null;
-  if (!docId || !doc?.path) return false;
-  const name = rawName.trim();
-  if (!name) return false;
-  const dot = doc.name.lastIndexOf(".");
-  const ext = dot > 0 ? doc.name.slice(dot) : "";
-  const next = name.endsWith(ext) ? name : name + ext;
-  if (next === doc.name) return false;
-  const dir = doc.path.slice(0, doc.path.lastIndexOf("/") + 1);
-  return useDocuments.getState().saveAs(docId, dir + next);
+  const docId = activeDocId();
+  return docId ? useDocuments.getState().rename(docId, rawName) : false;
 }
 
 type SelectionStylePatch = Partial<{

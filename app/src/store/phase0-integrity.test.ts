@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDocuments } from "./documents";
 import { editableTabForDoc, useWorkspace } from "./workspace";
-import { platform } from "../lib/platform";
+import { platform, tauriPlatform } from "../lib/platform";
 import { loadScene } from "../lib/excalidrawIO";
 import { sampleJson } from "../test/fixtures";
 import { usePrompt } from "./promptStore";
+import { renameActiveDoc } from "../lib/actions";
 
 const path = "/phase0/fixture.excalidraw";
 const readFixture = () =>
@@ -28,6 +29,172 @@ beforeEach(() => {
 });
 
 describe("Phase 0 document integrity in the browser fake filesystem", () => {
+  it("matches native draft key flattening for non-BMP Unicode", () => {
+    expect(tauriPlatform.sameDraftKey("/docs/😀.mmd", "/docs/_.mmd")).toBe(true);
+    expect(tauriPlatform.sameDraftKey("/docs/😀.mmd", "/docs/__.mmd")).toBe(false);
+  });
+
+  it("preserves edits made while rename is in flight", async () => {
+    const source = "/phase0/flow.mmd";
+    const destination = "/phase0/renamed.mmd";
+    platform.__seed!(source, "graph TD\nA --> B\n");
+    const { docId } = await useDocuments.getState().openPath(source);
+    const originalRename = platform.rename.bind(platform);
+    let resume!: () => void;
+    const blocked = new Promise<void>((resolve) => { resume = resolve; });
+    const rename = vi.spyOn(platform, "rename").mockImplementation(async (from, to) => {
+      await blocked;
+      await originalRename(from, to);
+    });
+    try {
+      const operation = renameActiveDoc("renamed");
+      await vi.waitFor(() => expect(rename).toHaveBeenCalled());
+      expect(useDocuments.getState().applyText(docId, "graph LR\nA --> C\n", editableViewId(docId))).toBe(true);
+      useDocuments.getState().flush(docId);
+      resume();
+      expect(await operation).toBe(true);
+      const doc = useDocuments.getState().docs[docId];
+      expect(doc.path).toBe(destination);
+      expect(doc.json).toBe("graph LR\nA --> C\n");
+      expect(doc.dirty).toBe(true);
+      expect(await platform.draftLoad(destination)).toBe(doc.json);
+    } finally {
+      rename.mockRestore();
+    }
+  });
+
+  it("keeps the new path if recents update fails after the move", async () => {
+    const source = "/phase0/flow.mmd";
+    platform.__seed!(source, "graph TD\nA --> B\n");
+    const { docId } = await useDocuments.getState().openPath(source);
+    const recents = vi.spyOn(platform, "removeRecentFile").mockRejectedValue(new Error("store unavailable"));
+    try {
+      expect(await renameActiveDoc("renamed")).toBe(true);
+      expect(useDocuments.getState().docs[docId].path).toBe("/phase0/renamed.mmd");
+      expect(await platform.readText("/phase0/renamed.mmd")).toBe("graph TD\nA --> B\n");
+      expect(useDocuments.getState().error).toMatch(/recents/i);
+    } finally {
+      recents.mockRestore();
+    }
+  });
+
+  it("serializes save and close behind an in-flight rename", async () => {
+    const source = "/phase0/flow.mmd";
+    const destination = "/phase0/renamed.mmd";
+    platform.__seed!(source, "graph TD\nA --> B\n");
+    const { docId } = await useDocuments.getState().openPath(source);
+    const originalRename = platform.rename.bind(platform);
+    let resume!: () => void;
+    const blocked = new Promise<void>((resolve) => { resume = resolve; });
+    const rename = vi.spyOn(platform, "rename").mockImplementation(async (from, to) => {
+      await blocked;
+      await originalRename(from, to);
+    });
+    try {
+      const operation = renameActiveDoc("renamed");
+      await vi.waitFor(() => expect(rename).toHaveBeenCalled());
+      useDocuments.getState().applyText(docId, "graph LR\nA --> C\n", editableViewId(docId));
+      const save = useDocuments.getState().save(docId);
+      const close = useDocuments.getState().closeDoc(docId);
+      expect(useDocuments.getState().docs[docId]).toBeDefined();
+      resume();
+      expect(await operation).toBe(true);
+      expect(await save).toBe(true);
+      await close;
+      expect(await platform.readText(destination)).toBe("graph LR\nA --> C\n");
+      await expect(platform.readText(source)).rejects.toThrow();
+      expect(useDocuments.getState().docs[docId]).toBeUndefined();
+    } finally {
+      rename.mockRestore();
+    }
+  });
+
+  it("preserves the old recovery draft when the new draft cannot be written", async () => {
+    const source = "/phase0/flow.mmd";
+    const destination = "/phase0/renamed.mmd";
+    platform.__seed!(source, "graph TD\nA --> B\n");
+    const { docId } = await useDocuments.getState().openPath(source);
+    const edited = "graph LR\nA --> C\n";
+    useDocuments.getState().applyText(docId, edited, editableViewId(docId));
+    useDocuments.getState().flush(docId);
+    await platform.draftSave(source, edited);
+    const originalDraftSave = platform.draftSave.bind(platform);
+    const saveDraft = vi.spyOn(platform, "draftSave").mockImplementation(async (key, text) => {
+      if (key === destination) throw new Error("disk unavailable");
+      await originalDraftSave(key, text);
+    });
+    try {
+      expect(await renameActiveDoc("renamed")).toBe(true);
+      expect(await platform.draftLoad(source)).toBe(edited);
+      expect(useDocuments.getState().docs[docId].path).toBe(destination);
+      expect(useDocuments.getState().docs[docId].json).toBe(edited);
+      expect(useDocuments.getState().error).toMatch(/draft/i);
+    } finally {
+      saveDraft.mockRestore();
+    }
+  });
+
+  it("waits for an older draft write before removing the old rename key", async () => {
+    const source = "/phase0/flow.mmd";
+    const destination = "/phase0/renamed.mmd";
+    platform.__seed!(source, "graph TD\nA --> B\n");
+    const { docId } = await useDocuments.getState().openPath(source);
+    const edited = "graph LR\nA --> C\n";
+    const originalDraftSave = platform.draftSave.bind(platform);
+    let resume!: () => void;
+    const blocked = new Promise<void>((resolve) => { resume = resolve; });
+    const write = vi.spyOn(platform, "draftSave").mockImplementation(async (key, text) => {
+      if (key === source) await blocked;
+      await originalDraftSave(key, text);
+    });
+    try {
+      useDocuments.getState().applyText(docId, edited, editableViewId(docId));
+      useDocuments.getState().flush(docId);
+      await vi.waitFor(() => expect(write).toHaveBeenCalledWith(source, edited), { timeout: 2000 });
+      const operation = renameActiveDoc("renamed");
+      await vi.waitFor(() => expect(useDocuments.getState().docs[docId].path).toBe(destination));
+      resume();
+      expect(await operation).toBe(true);
+      expect(await platform.draftLoad(destination)).toBe(edited);
+      expect(await platform.draftLoad(source)).toBeNull();
+    } finally {
+      resume();
+      write.mockRestore();
+    }
+  });
+
+  it("does not delete the new recovery draft when native draft keys alias", async () => {
+    const source = "/phase0/a b.mmd";
+    const destination = "/phase0/a_b.mmd";
+    platform.__seed!(source, "graph TD\nA --> B\n");
+    const { docId } = await useDocuments.getState().openPath(source);
+    const edited = "graph LR\nA --> C\n";
+    useDocuments.getState().applyText(docId, edited, editableViewId(docId));
+    useDocuments.getState().flush(docId);
+    const savedDrafts = new Map<string, string>();
+    const key = (value: string) => value.replace(/[^a-zA-Z0-9._-]/gu, "_");
+    const save = vi.spyOn(platform, "draftSave").mockImplementation(async (value, text) => { savedDrafts.set(key(value), text); });
+    const remove = vi.spyOn(platform, "draftDelete").mockImplementation(async (value) => { savedDrafts.delete(key(value)); });
+    const alias = vi.spyOn(platform, "sameDraftKey").mockImplementation((a, b) => key(a) === key(b));
+    try {
+      expect(await renameActiveDoc("a_b")).toBe(true);
+      expect(useDocuments.getState().docs[docId].path).toBe(destination);
+      expect(savedDrafts.get(key(destination))).toBe(edited);
+    } finally {
+      save.mockRestore();
+      remove.mockRestore();
+      alias.mockRestore();
+    }
+  });
+
+  it("rejects rename path separators without moving the file", async () => {
+    platform.__seed!(path, sampleJson());
+    const { docId } = await useDocuments.getState().openPath(path);
+    expect(await renameActiveDoc("../outside")).toBe(false);
+    expect(useDocuments.getState().docs[docId].path).toBe(path);
+    expect(await platform.readText(path)).toBe(sampleJson());
+  });
+
   it("rejects cross-format and unknown Save As destinations without writing", async () => {
     const source = "/phase0/flow.mmd";
     const sourceText = "graph TD\nA --> B\n";

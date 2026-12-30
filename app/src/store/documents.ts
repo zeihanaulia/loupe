@@ -40,6 +40,7 @@ interface DocumentsStore {
   flush(docId: string): void;
   save(docId: string): Promise<boolean>;
   saveAs(docId: string, path: string): Promise<boolean>;
+  rename(docId: string, name: string): Promise<boolean>;
   /** Save the "active" doc of the workspace (menu shortcut entry point). */
   saveActive(): Promise<boolean>;
   closeDoc(docId: string): Promise<void>;
@@ -64,6 +65,17 @@ const inFlightOpens = new Map<string, Promise<OpenResult>>();
 
 /** Order all writes for a document, including Save As, by request. */
 const saveQueues = new Map<string, Promise<boolean>>();
+const draftQueues = new Map<string, Promise<void>>();
+function serializeDraft(docId: string, run: () => Promise<void>): Promise<void> {
+  const previous = draftQueues.get(docId);
+  const current = previous ? previous.catch(() => {}).then(run) : run();
+  draftQueues.set(docId, current);
+  void current.then(
+    () => { if (draftQueues.get(docId) === current) draftQueues.delete(docId); },
+    () => { if (draftQueues.get(docId) === current) draftQueues.delete(docId); },
+  );
+  return current;
+}
 function serializeSave(docId: string, run: () => Promise<boolean>): Promise<boolean> {
   const previous = saveQueues.get(docId);
   const current = previous ? previous.catch(() => false).then(run) : run();
@@ -251,7 +263,7 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
         },
       });
       if (dirty) syncDraft(docId);
-      else await platform.draftDelete(fresh.path);
+      else await serializeDraft(docId, () => platform.draftDelete(fresh.path));
       await platform.addRecentFile(fresh.path);
       return true;
     } catch (err) {
@@ -379,6 +391,69 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
       return serializeSave(docId, () => saveDocument(docId));
     },
 
+    rename(docId, rawName) {
+      return serializeSave(docId, async () => {
+        get().flush(docId);
+        const doc = get().docs[docId];
+        if (!doc?.path) return false;
+        const name = rawName.trim();
+        if (!name || name === "." || name === ".." || /[/\\\0]/.test(name)) {
+          set({ error: "Rename failed: enter a file name without path separators." });
+          return false;
+        }
+        const dot = doc.name.lastIndexOf(".");
+        const ext = dot > 0 ? doc.name.slice(dot) : "";
+        const next = name.endsWith(ext) ? name : name + ext;
+        if (next === doc.name) return false;
+        const oldPath = doc.path;
+        const destination = oldPath.slice(0, oldPath.lastIndexOf("/") + 1) + next;
+        if (Object.values(get().docs).some((other) => other.id !== docId && other.path === destination)) {
+          set({ error: "Rename failed: destination is already open in another document." });
+          return false;
+        }
+        try {
+          await platform.rename(oldPath, destination);
+        } catch (err) {
+          set({ error: `Rename failed: ${String(err)}` });
+          return false;
+        }
+        // The filesystem move is irreversible here: publish its new path
+        // before any fallible draft or recents work and never restore stale
+        // content captured before the async operation.
+        get().flush(docId);
+        const latest = get().docs[docId];
+        if (!latest) {
+          set({ error: `File renamed to ${destination}, but its document was closed during the operation.` });
+          return true;
+        }
+        set({ docs: { ...get().docs, [docId]: { ...latest, path: destination, name: fileNameOf(destination) } } });
+        const warnings: string[] = [];
+        try {
+          await serializeDraft(docId, async () => {
+            get().flush(docId);
+            const current = get().docs[docId];
+            if (current?.dirty) await platform.draftSave(destination, current.json);
+            if (!current?.dirty || !platform.sameDraftKey(oldPath, destination)) {
+              await platform.draftDelete(oldPath);
+            }
+          });
+          // New edits during draft I/O must be scheduled under the new path.
+          get().flush(docId);
+          if (get().docs[docId]?.dirty) syncDraft(docId);
+        } catch {
+          warnings.push("recovery draft could not be synchronized");
+        }
+        try {
+          await platform.removeRecentFile(oldPath);
+          await platform.addRecentFile(destination);
+        } catch {
+          warnings.push("recents could not be synchronized");
+        }
+        if (warnings.length) set({ error: `File renamed, but ${warnings.join(" and ")}.` });
+        return true;
+      });
+    },
+
     saveAs(docId, path) {
       return serializeSave(docId, async () => {
       const doc = get().docs[docId];
@@ -424,7 +499,7 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
         // The draft at the OLD path is superseded by the destination file.
         // Remove it unconditionally so reopening the old file cannot
         // resurrect phantom "unsaved" changes that are already saved elsewhere.
-        await platform.draftDelete(doc.path);
+        await serializeDraft(docId, () => platform.draftDelete(doc.path));
         if (dirty) syncDraft(docId);
         await platform.addRecentFile(destination);
         return true;
@@ -442,6 +517,10 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
     },
 
     async closeDoc(docId) {
+      // A close must not discard/reopen the session while a save or rename
+      // is moving its backing file.
+      const inFlight = saveQueues.get(docId);
+      if (inFlight) await inFlight.catch(() => false);
       const doc = get().docs[docId];
       if (!doc) return;
       get().flush(docId);
@@ -459,7 +538,7 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
           if (get().docs[docId]?.dirty) return; // edits arrived during save
         } else {
           // "Don't Save" — drop the draft so it doesn't resurrect later.
-          await platform.draftDelete(fresh.path);
+          await serializeDraft(docId, () => platform.draftDelete(fresh.path));
         }
       }
       const { [docId]: _closed, ...rest } = get().docs;
@@ -475,7 +554,7 @@ export const useDocuments = create<DocumentsStore>((set, get) => {
         const contents = await platform.readText(doc.path);
         const scene = getDocumentFormat(doc.formatId).load(contents);
         const info = await platform.fileInfo(doc.path);
-        await platform.draftDelete(doc.path);
+        await serializeDraft(docId, () => platform.draftDelete(doc.path));
         set({
           docs: {
             ...get().docs,
@@ -542,13 +621,15 @@ function syncDraft(docId: string) {
   const prev = draftTimers.get(docId);
   if (prev) clearTimeout(prev);
   if (!doc.dirty) {
-    void platform.draftDelete(doc.path);
+    void serializeDraft(docId, () => platform.draftDelete(doc.path)).catch(() => {});
     draftTimers.delete(docId);
     return;
   }
   const timer = setTimeout(() => {
-    const d = get_docs()[docId];
-    if (d?.dirty) void platform.draftSave(d.path, d.json);
+    void serializeDraft(docId, async () => {
+      const d = get_docs()[docId];
+      if (d?.dirty) await platform.draftSave(d.path, d.json);
+    }).catch(() => {});
     draftTimers.delete(docId);
   }, 500);
   draftTimers.set(docId, timer);

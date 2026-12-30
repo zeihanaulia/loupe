@@ -113,7 +113,7 @@ body {
   border-radius: var(--radius-medium);
   box-shadow: var(--shadow-medium);
 }
-.zoom-button {
+.shell-zoom-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -125,14 +125,14 @@ body {
   color: var(--label-primary);
   cursor: pointer;
 }
-.zoom-button:hover {
+.shell-zoom-button:hover {
   background: var(--fill-primary);
 }
-.zoom-button svg {
+.shell-zoom-button svg {
   width: 16px;
   height: 16px;
 }
-.zoom-value {
+.shell-zoom-value {
   min-width: 48px;
   height: 28px;
   border: none;
@@ -143,7 +143,7 @@ body {
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.zoom-value:hover {
+.shell-zoom-value:hover {
   background: var(--fill-primary);
 }
 
@@ -253,6 +253,7 @@ body {
 .shapes-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
 .shape-item {
   min-width: 0;
+  user-select: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -274,7 +275,15 @@ body {
 .shape-item:disabled { opacity: 0.55; }
 .shape-item:focus-visible, .shapes-search input:focus-visible, .shapes-content summary:focus-visible { outline: var(--border-hairline) solid var(--accent); }
 .shapes-empty { font-size: var(--type-callout); color: var(--label-secondary); }
-.library-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; font-size: var(--type-body); }
+.library-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; font-size: var(--type-body); }
+.library-row[hidden] { display: none; }
+.library-row > span:not(.library-preview) { flex: 1; min-width: 0; }
+.library-preview { display: flex; flex: none; gap: var(--space-1); padding: var(--space-1); border: var(--border-hairline) solid var(--separator); border-radius: var(--radius-small); background: var(--bg-primary); }
+.library-preview img { width: var(--space-5); height: var(--space-5); }
+:root[data-theme="dark"] .library-preview img { filter: invert(1); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .library-preview img { filter: invert(1); }
+}
 .library-row input { accent-color: var(--accent); }
 .library-meta { display: block; color: var(--label-secondary); font-size: var(--type-caption); margin-top: var(--space-1); overflow-wrap: anywhere; }
 .library-row input:focus-visible { outline: var(--border-hairline) solid var(--accent); }
@@ -295,9 +304,26 @@ body {
 }
 
 .inspector-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
   font-size: var(--type-headline, 13px);
   font-weight: 600;
   color: var(--label-primary);
+}
+.inspector-status {
+  font-size: var(--type-caption);
+  font-weight: 400;
+  color: var(--label-secondary);
+}
+.library-provenance summary {
+  font-size: var(--type-caption);
+  color: var(--label-secondary);
+  cursor: pointer;
+}
+.library-provenance[open] summary {
+  margin-bottom: 2px;
 }
 
 .inspector-section {
@@ -334,6 +360,11 @@ body {
   font-size: var(--type-callout);
   color: var(--label-primary);
   text-align: right;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
 }
 
 /* Contextual style editing (shell parity §6.7). */
@@ -412,11 +443,6 @@ body {
     var(--state-error) calc(50% + 1px),
     transparent calc(50% + 1px)
   );
-}
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
 }
 
 .inspector-truncate {
@@ -685,6 +711,62 @@ body {
      !important so it wins over Excalidraw's .theme--dark definition. */
   --theme-filter: none !important;
 }
+.quick-connect-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 10; }
+.quick-connect { position: absolute; pointer-events: none; }
+.quick-connect-handle {
+  position: absolute;
+  width: var(--space-5);
+  height: var(--space-5);
+  padding: 0;
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-large);
+  background: var(--bg-primary);
+  color: var(--accent);
+  cursor: crosshair;
+  pointer-events: auto;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+}
+.quick-connect-top { margin-top: calc(-1 * var(--space-4)); }
+.quick-connect-right { margin-left: var(--space-4); }
+.quick-connect-bottom { margin-top: var(--space-4); }
+.quick-connect-left { margin-left: calc(-1 * var(--space-4)); }
+.quick-connect-handle:hover, .quick-connect-handle:focus-visible { background: var(--accent); color: var(--accent-contrast); }
+.quick-connect-chooser {
+  position: absolute;
+  width: var(--shapes-sidebar-width);
+  max-width: calc(100% - var(--space-4));
+  padding: var(--space-3);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-large);
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-medium);
+  color: var(--label-primary);
+  pointer-events: auto;
+  font-size: var(--type-body);
+}
+.quick-connect-chooser strong { color: var(--accent); }
+.quick-connect-options { display: flex; gap: var(--space-2); margin: var(--space-3) 0; }
+.quick-connect-options button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-1);
+}
+.quick-connect-chooser button {
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-medium);
+  background: var(--bg-secondary);
+  color: var(--label-primary);
+  cursor: pointer;
+}
+.quick-connect-chooser button:hover, .quick-connect-chooser button:focus-visible { border-color: var(--accent); outline-color: var(--accent); }
+.quick-connect-options button span { font-size: var(--type-title2); }
+.quick-connect-existing { width: 100%; padding: var(--space-2); text-align: left; }
+.quick-connect-targets { display: flex; flex-direction: column; gap: var(--space-1); max-height: calc(var(--space-5) * 6); overflow-y: auto; margin-bottom: var(--space-2); }
+.quick-connect-targets button { padding: var(--space-2); text-align: left; }
 
 /* ---------------- Mermaid source pane (§6.5.1, second engine) ------------ */
 

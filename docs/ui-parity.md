@@ -1,38 +1,36 @@
 # UI/UX parity — diagrams.net-style editor shell (2026-12-30)
 
-**Status:** implemented on `feat/ui-parity-shell`; **reference:** the
-diagrams.net editor layout supplied with the parity request. The reference
-screenshot was not machine-readable in this session, so the canonical
-diagrams.net editor composition was used as the visual reference; if a
-specific screenshot differs, treat this document as the audit baseline to
-reconcile.
+**Status:** implementation is in progress on `feat/ui-parity-shell`;
+visual differences and reported connector behavior remain under review.
+Merge requires owner visual and native approval; automated tests alone are
+not approval.
 
-**Native verification:** NOT RUN — per `docs/phase-0-native-isolation-design.md`
-(no safe isolated harness in this environment). All interaction evidence is
-Playwright/Chromium; do not read it as on-device WKWebView results.
+**References:** six screenshots supplied by the owner are stored locally
+under `docs/ui-parity/reference/` and intentionally excluded from Git. The
+reference-based assessment is in `docs/ui-parity/comparison.md`; it records
+material differences rather than claiming complete parity.
+
+**Native verification:** NOT RUN as an interactive session — per
+`docs/phase-0-native-isolation-design.md` (no safe isolated harness). A
+review `.app` build is provided for the owner's manual acceptance (checklist
+below); Playwright/Chromium results must not be read as on-device WKWebView
+results.
 
 ## Before / after screenshots
 
+- `docs/ui-parity/recap/` — **screenshots grouped by merged task** (start
+  here): each folder has a README naming the task, what the image proves, and
+  the tests that cover the behavior.
 - `docs/ui-parity/before/*.png` — captured from `main@119a343` (pre-parity).
-- `docs/ui-parity/after/*.png` — captured from this branch after
-  implementation (same states, same viewport 1280×800; larger viewports in
-  `13-editor-*.png`).
+- `docs/ui-parity/after/*.png` — final recapture from this branch (17 states,
+  same viewport 1280×800; larger viewports in `13-editor-*.png`; dark
+  Libraries at 1920×1080 in `14-libraries-dark-1920x1080.png`).
 - Regenerate with `UI_CAPTURE_DIR=docs/ui-parity/<dir> npx playwright test ui-capture.spec.ts`.
 
 ## Component parity matrix
 
-| Area | diagrams.net reference | Loupe now | Parity |
-| --- | --- | --- | --- |
-| Top app bar | slim bar: menu, filename, view toggles, search, inspector toggle, overflow | 44 px bar: Shapes toggle, Open, Save, Search, **editable filename**, spacer, Inspector toggle, overflow ⋯ (Save As, PNG/SVG, Split/Stack/Merge) | ✅ |
-| Floating tool toolbar | top-center tools | Excalidraw built-in top-center dock (selection/hand/shapes/connector/text/draw) with active state, tooltips, shortcuts, cursors | ✅ (built-in; not duplicated) |
-| Left shapes sidebar | search, categories, compact previews, drag/click insert | existing sidebar (search, collapsible groups, drag+click insert, import) | ✅ |
-| Libraries manager | back, heading, close, scroll list, thumbnails, name, toggle, enable/disable | existing Libraries view (back/heading/close, bundled + installed packs with integrity states) | ✅ |
-| Right inspector | context tabs (Diagram/Style/Text) | contextual sections: **Page** (grid toggle+size, background) / **Style** (fill, stroke, width, opacity, line style, arrowheads, W/H) with functional edits | ✅ sections, ⚠ tabs not replicated (single scroll panel) |
-| Canvas | dot grid, page boundary, snap, guides | Excalidraw: grid (toggle+size from Inspector), snapping, alignment guides, multi-select, context menus | ✅ grid on demand; ⚠ page boundary/view unsupported (gap) |
-| Page navigation | bottom-left page tab + add/duplicate | **not rendered** — no engine supports pages | ❌ explicit gap (no fake UI) |
-| Zoom controls | bottom-right − % + / fit | Loupe zoom control bottom-right: − / live % (click resets 100) / + / fit; syncs with trackpad & keyboard | ✅ |
-| Undo/redo | header buttons | Excalidraw footer islands + ⌘Z/⌘⇧Z (imperative API exposes none) | ⚠ position gap, functional |
-| Density/typography | compact dark | token-based compaction (44 px bar, 260 px inspector, 30 px icon targets), light+dark | ✅ |
+See the reference-based matrix in `docs/ui-parity/comparison.md` §3. Browser
+test success verifies behavior in Chromium, not visual parity or WKWebView.
 
 ## Interaction test results (this branch)
 
@@ -49,6 +47,88 @@ Playwright/Chromium; do not read it as on-device WKWebView results.
   stay within viewport (no clipping).
 - Visual baselines: `tests/e2e/visual-editor.spec.ts-snapshots/` (default,
   shape-selected, mermaid, dark) at 1280×800, 2% pixel tolerance.
+
+## Libraries sidebar — priority verification (review finding A)
+
+Structure (visually reviewed in `after/04-libraries.png`, functionally tested):
+
+- **Back navigation** (← returns to Shapes), **Libraries heading**, **close ×** — present.
+- **Compact vertically scrollable list** — present; long provenance URLs and
+  SHA-256 strings are collapsed into per-row `Provenance` details so rows stay
+  dense while disclosures remain accessible.
+- **Library rows**: name, caption metadata (source/license/size), **right-aligned toggles** — bundled rows show checked state; optional packs show an
+  explicit **Install** button (never shown as installed before install).
+- **Persistent bottom actions**: the Shapes view keeps `Import SVG | More
+  shapes`; the Libraries view intentionally adds no extra bottom bar because
+  no additional real library operations exist (no importable library format is
+  supported — no fake "Add library" control).
+
+Behavior (automated, `shapes-sidebar.spec.ts` + `optional-pack.spec.ts`):
+
+- Shapes ⇄ Libraries navigation, activation/deactivation, persistence across
+  reload — covered.
+- **Disabling a library does not touch shapes already inserted or saved**
+  (new dedicated test: insert → save → disable → embedded image intact →
+  re-enable restores availability).
+- Installed vs available states, loading (Installing…), install failure with
+  rollback — covered by optional-pack tests; checksums verified at install
+  and re-verified on every load; offline behavior covered with
+  `context.setOffline(true)` and zero external requests.
+
+## Document rename semantics (review finding B)
+
+Implemented as a **true rename**, not Save As (`actions.ts renameActiveDoc` +
+`platform.rename` + Rust `rename_file`):
+
+- The file **moves**: source is gone afterwards (no duplicate), content and
+  dirty state untouched, extension preserved; same-directory only.
+- **Collision**: macOS uses an atomic no-replacement rename, including dangling
+  symlinks; cross-directory and cross-extension paths are rejected.
+- **Failed filesystem ops**: error surfaced, title input reverts, no state change.
+- **Drafts**: writes are ordered per document. A dirty draft is saved under
+  the new key before the old key is removed; a failed transfer retains the
+  old draft and shows a warning. Native flattened keys can alias; this case
+  avoids deleting the new draft. Flattened keys can still collide between
+  different documents and need a separately designed migration.
+- **Recents**: old path removed, new path added (Store + native menu sync).
+- **Reopen**: close → reopen via the new path is regression-tested.
+- Rust tests cover moves, collisions, dangling symlinks, concurrent rename
+  attempts, and path restrictions. Browser tests cover edits during the move,
+  draft ordering and failure, recents failure, save/close ordering and reopen.
+  Interactive native verification is still outstanding.
+
+## Toolbar & undo/redo (review findings C/D)
+
+- Tool dock: Excalidraw's built-in top-center dock is retained **because it
+  already satisfies the shell requirements** (active state, tooltips,
+  shortcuts, cursors); engine CSS is not overridden beyond hiding its zoom
+  island. Icon sizing/spacing therefore follows the engine — recorded as an
+  engine-specific difference, not silently accepted as reference parity.
+- **Undo/redo**: `@excalidraw/excalidraw` exposes **no public history API**
+  (verified against the shipped type definitions). Shell-level undo/redo
+  buttons would require fragile third-party DOM/keyboard simulation, which
+  the review forbade. Undo/redo therefore stays in Excalidraw's footer
+  islands + ⌘Z/⌘⇧Z. Functional, position differs from the reference header —
+  documented gap.
+- Zoom anchor/sync: tests assert center-anchored zoom, live % equality with
+  `appState.zoom`, fit and reset.
+
+## Manual native acceptance checklist (owner — review `.app`)
+
+- [ ] Application launches; window resize + fullscreen behave.
+- [ ] Open existing `.excalidraw`, `.mmd`, `.mermaid` documents.
+- [ ] Edit the document title → file renames on disk; collision is refused.
+- [ ] Libraries: enable/disable packs; Install flow; restart → persisted.
+- [ ] Insert shapes (click + drag); save; reopen embedded assets.
+- [ ] Select a shape; drag a quick-connect handle to another shape, move it,
+      undo/redo, save and reopen. Repeat the reported disappearing-arrow case.
+- [ ] Inspector: grid toggle, background, fill/stroke/width/opacity edits.
+- [ ] Undo/redo (⌘Z / ⌘⇧Z) and zoom controls (+ trackpad pinch/⌘wheel).
+- [ ] Sidebar + inspector toggles preserve viewport/selection.
+- [ ] Keyboard shortcuts (⌘O/⌘S/⇧⌘I/⌘\) and native menus work.
+- [ ] Mermaid workspace: source edit + limited preview.
+- [ ] Light/dark appearance switch.
+- [ ] Note: build is local/unsigned — Gatekeeper may require right-click → Open.
 
 ## Remaining parity gaps (explicit, do not claim done)
 

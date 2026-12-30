@@ -110,7 +110,12 @@ export function Inspector() {
 
   return (
     <aside className="inspector" data-testid="inspector" aria-label="Inspector">
-      <div className="inspector-header">Inspector</div>
+      <div className="inspector-header">
+        <span>Inspector</span>
+        <span className="inspector-status">
+          {selected.length > 0 ? `${selected.length} selected` : "Nothing selected"}
+        </span>
+      </div>
 
       <section className="inspector-section">
         <div className="inspector-section-title">Document</div>

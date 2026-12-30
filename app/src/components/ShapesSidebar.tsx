@@ -1,7 +1,7 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { importSvgAsset, insertGeneralShape } from "../lib/actions";
 import { generalShapes } from "../lib/generalShapes";
-import { offlineLibraries, searchOfflineSymbols, technologyManifest } from "../lib/offlineSymbols";
+import { offlineLibraries, offlineSymbols, searchOfflineSymbols, technologyManifest } from "../lib/offlineSymbols";
 import { paneRegistry, subscribePanes } from "../lib/paneRegistry";
 import { useDocuments } from "../store/documents";
 import { editableTabForDoc, useWorkspace } from "../store/workspace";
@@ -23,6 +23,9 @@ function readLibraries(): string[] {
 
 export function ShapesSidebar({ onClose }: { onClose: () => void }) {
   const [search, setSearch] = useState("");
+  const [librarySearch, setLibrarySearch] = useState("");
+  const drag = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
   const [view, setView] = useState<"shapes" | "libraries">("shapes");
   const [enabled, setEnabled] = useState(readLibraries);
   const { svg: installedSvg, installing, error, load, install } = useOptionalPacks();
@@ -65,6 +68,10 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
       symbols: operations.symbols.filter((item) => item.name.toLowerCase().includes(query)) });
   }
   const hasResults = groups.some((group) => group.symbols.length > 0);
+  const libraryQuery = librarySearch.trim().toLowerCase();
+  const matchesLibrary = (name: string) => name.toLowerCase().includes(libraryQuery);
+  const hasLibraryResults = [...offlineLibraries.map((library) => library.name),
+    "Lucide sample", "Lucide infrastructure", "Devicon technology", "Devicon operations"].some(matchesLibrary);
 
   function setLibrary(id: string, checked: boolean) {
     setEnabled((previous) => {
@@ -72,6 +79,24 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
       try { localStorage.setItem(LIBRARY_KEY, JSON.stringify(next)); } catch { /* Continue for this session. */ }
       return next;
     });
+  }
+
+  function insertSymbol(symbol: { id: string; svg: string }, drop?: { tabId: string; clientX: number; clientY: number }) {
+    const shape = generalShapes.find((item) => item.id === symbol.id);
+    if (shape) insertGeneralShape(shape.type, drop);
+    else void importSvgAsset(symbol.svg, drop);
+  }
+
+  function endShapeDrag(event: PointerEvent<HTMLButtonElement>, symbol: { id: string; svg: string }) {
+    const current = drag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    drag.current = null;
+    if (!current.moved) return;
+    suppressClick.current = true;
+    setTimeout(() => { suppressClick.current = false; }, 0);
+    const pane = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>(".pane.active");
+    if (!pane?.dataset.tab || pane.dataset.readonly !== "false") return;
+    insertSymbol(symbol, { tabId: pane.dataset.tab, clientX: event.clientX, clientY: event.clientY });
   }
 
   return (
@@ -84,9 +109,19 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
       <div className="shapes-content">
         {view === "libraries" ? (
           <>
+            <label className="shapes-search">
+              <span>Search libraries</span>
+              <input type="search" value={librarySearch} onChange={(event) => setLibrarySearch(event.target.value)} placeholder="Search libraries" />
+            </label>
             <p className="shapes-empty">Bundled libraries · Available offline</p>
-            {offlineLibraries.map((library) => (
+            {offlineLibraries.filter((library) => matchesLibrary(library.name)).map((library) => (
               <label className="library-row" key={library.id}>
+                <span className="library-preview" aria-hidden="true">
+                  {library.symbolIds.slice(0, 2).map((id) => {
+                    const symbol = offlineSymbols.find((item) => item.id === id);
+                    return symbol && <img key={id} src={`data:image/svg+xml,${encodeURIComponent(symbol.svg)}`} alt="" />;
+                  })}
+                </span>
                 <span>{library.name}{library.id === "technology" && (
                   <small className="library-meta">Loupe original · MIT · {technologyManifest.reduce((sum, asset) => sum + asset.bytes, 0)} bytes</small>
                 )}</span>
@@ -94,11 +129,14 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
                   onChange={(event) => setLibrary(library.id, event.target.checked)} />
               </label>
             ))}
-            <div className="library-row">
+            <div className="library-row" hidden={!matchesLibrary("Lucide sample")}>
               <span>Lucide sample
                 <small className="library-meta">Lucide 0.468.0 · ISC · 824 bytes</small>
-                <small className="library-meta">{lucideSample.source}</small>
-                <small className="library-meta">SHA-256: {lucideSample.sha256}</small>
+                <details className="library-provenance">
+                  <summary>Provenance</summary>
+                  <small className="library-meta">{lucideSample.source}</small>
+                  <small className="library-meta">SHA-256: {lucideSample.sha256}</small>
+                </details>
               </span>
               {installedSvg ? (
                 <label><input aria-label="Lucide sample" type="checkbox" checked={enabled.includes(lucideSample.id)}
@@ -111,10 +149,13 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
               )}
             </div>
             {error && <p className="shapes-empty" role="alert">{error}</p>}
-            <div className="library-row">
+            <div className="library-row" hidden={!matchesLibrary("Lucide infrastructure")}>
               <span>Lucide infrastructure
                 <small className="library-meta">Lucide 0.468.0 · ISC · 3,558 bytes · 8 icons</small>
-                <small className="library-meta">{lucideCollection.source}</small>
+                <details className="library-provenance">
+                  <summary>Provenance</summary>
+                  <small className="library-meta">{lucideCollection.source}</small>
+                </details>
                 <details><summary>Asset checksums</summary>
                   {lucideCollection.assets.map((asset) => (
                     <small className="library-meta" key={asset.id}>{asset.id}.svg · {asset.bytes} bytes · SHA-256: {asset.sha256}</small>
@@ -132,12 +173,15 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
               )}
             </div>
             {collection.error && <p className="shapes-empty" role="alert">{collection.error}</p>}
-            <div className="library-row">
+            <div className="library-row" hidden={!matchesLibrary("Devicon technology")}>
               <span>Devicon technology
                 <small className="library-meta">Devicon v2.18.0 · MIT · 26,687 bytes · 5 icons</small>
-                <small className="library-meta">Devicon · Copyright © 2015 konpa · MIT notice included</small>
-                <small className="library-meta">{deviconCollection.source}</small>
                 <small className="library-meta">Trademarks belong to their owners; identify products only, without implying endorsement. Follow each brand policy.</small>
+                <details className="library-provenance">
+                  <summary>Provenance</summary>
+                  <small className="library-meta">Devicon · Copyright © 2015 konpa · MIT notice included</small>
+                  <small className="library-meta">{deviconCollection.source}</small>
+                </details>
                 <details><summary>Asset checksums</summary>
                   {deviconCollection.assets.map((asset) => (
                     <small className="library-meta" key={asset.id}>{asset.id} · {asset.bytes} bytes · SHA-256: {asset.sha256}</small>
@@ -155,12 +199,15 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
               )}
             </div>
             {devicon.error && <p className="shapes-empty" role="alert">{devicon.error}</p>}
-            <div className="library-row">
+            <div className="library-row" hidden={!matchesLibrary("Devicon operations")}>
               <span>Devicon operations
                 <small className="library-meta">Devicon v2.18.0 · MIT · 10,724 bytes · 6 icons</small>
-                <small className="library-meta">Devicon · Copyright © 2015 konpa · MIT notice included</small>
-                <small className="library-meta">{deviconOperations.source}</small>
                 <small className="library-meta">Trademarks belong to their owners; identify products only, without implying endorsement. Follow each brand policy.</small>
+                <details className="library-provenance">
+                  <summary>Provenance</summary>
+                  <small className="library-meta">Devicon · Copyright © 2015 konpa · MIT notice included</small>
+                  <small className="library-meta">{deviconOperations.source}</small>
+                </details>
                 <details><summary>Asset checksums</summary>
                   {deviconOperations.assets.map((asset) => (
                     <small className="library-meta" key={asset.id}>{asset.id} · {asset.bytes} bytes · SHA-256: {asset.sha256}</small>
@@ -178,6 +225,7 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
               )}
             </div>
             {operations.error && <p className="shapes-empty" role="alert">{operations.error}</p>}
+            {!hasLibraryResults && <p className="shapes-empty">No matching libraries.</p>}
           </>
         ) : (
           <>
@@ -192,17 +240,24 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
               {group.symbols.map((symbol) => (
                 <button key={symbol.id} className={`shape-item${symbol.id.startsWith("devicon-") ? " shape-item-color" : ""}`} title={symbol.name}
                   aria-label={`Insert ${symbol.name}`} disabled={!canInsert}
-                  draggable={canInsert}
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData("application/x-loupe-shape", symbol.id);
-                    event.dataTransfer.effectAllowed = "copy";
+                  draggable={false}
+                  onPointerDown={(event) => {
+                    if (!canInsert || event.button !== 0) return;
+                    drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+                    event.currentTarget.setPointerCapture(event.pointerId);
                   }}
+                  onPointerMove={(event) => {
+                    const current = drag.current;
+                    if (current?.pointerId === event.pointerId && Math.hypot(event.clientX - current.x, event.clientY - current.y) >= 6) {
+                      current.moved = true;
+                    }
+                  }}
+                  onPointerUp={(event) => endShapeDrag(event, symbol)}
+                  onPointerCancel={() => { drag.current = null; }}
                   onClick={() => {
-                    const shape = generalShapes.find((item) => item.id === symbol.id);
-                    if (shape) insertGeneralShape(shape.type);
-                    else void importSvgAsset(symbol.svg);
+                    if (!suppressClick.current) insertSymbol(symbol);
                   }}>
-                  <img src={`data:image/svg+xml,${encodeURIComponent(symbol.svg)}`} alt="" />
+                  <img src={`data:image/svg+xml,${encodeURIComponent(symbol.svg)}`} alt="" draggable={false} />
                   <span>{symbol.name}</span>
                 </button>
               ))}
