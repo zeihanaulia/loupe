@@ -5,11 +5,26 @@ import { useInspector } from "../store/inspector";
 import { CANVAS_COLORS, setCanvasBackground } from "../lib/canvasPalette";
 import { topicMeta } from "../mindmap/types";
 import { getMapMeta } from "../mindmap/commands";
+import { applyPageState, applySelectionStyle } from "../lib/actions";
 
 /**
- * Right-hand utility inspector (DESIGN-SYSTEM §6.6): document info +
- * selection info for the active pane. Flat label/value rows, no cards.
+ * Right-hand contextual inspector (DESIGN-SYSTEM §6.6, shell parity):
+ * page-level properties when nothing is selected, functional style
+ * properties when a shape/connector is selected. Every visible control
+ * updates the scene through the Excalidraw API of the active pane; controls
+ * that cannot affect the current selection are not rendered.
  */
+
+const TRANSPARENT = "transparent";
+// Stroke/fill palette: Loupe's canvas colors plus Excalidraw's default ink.
+const STYLE_COLORS = ["#1e1e1e", ...CANVAS_COLORS] as const;
+const WIDTH_STEPS = [
+  { label: "S", value: 1 },
+  { label: "M", value: 2 },
+  { label: "L", value: 4 },
+];
+const OPACITY_STEPS = [100, 75, 50, 25];
+
 export function Inspector() {
   const visible = useInspector((s) => s.visible);
   const activeGroupId = useWorkspace((s) => s.activeGroupId);
@@ -72,6 +87,26 @@ export function Inspector() {
   if (!visible) return null;
 
   const types = [...new Set(selected.map((e) => e.type))];
+  const first = selected[0] as
+    | (typeof selected[number] & {
+        backgroundColor?: string;
+        strokeColor?: string;
+        strokeWidth?: number;
+        opacity?: number;
+        strokeStyle?: string;
+        startArrowhead?: string | null;
+        endArrowhead?: string | null;
+      })
+    | undefined;
+  const isScene = doc?.formatId === "excalidraw";
+  const single = selected.length === 1 ? selected[0] : null;
+  const stylable = selected.length > 0 && isScene && !readOnly && first?.strokeColor !== undefined;
+  const isLinear = single?.type === "line" || single?.type === "arrow";
+  const sizeEditable = !!single && !isLinear && single.type !== "text";
+
+  const style = (patch: Parameters<typeof applySelectionStyle>[1]) => {
+    if (activeTabId) applySelectionStyle(activeTabId, patch);
+  };
 
   return (
     <aside className="inspector" data-testid="inspector" aria-label="Inspector">
@@ -98,9 +133,43 @@ export function Inspector() {
         )}
       </section>
 
-      {doc && activeTabId && doc.formatId === "excalidraw" && (
-        <section className="inspector-section">
-          <div className="inspector-section-title">Canvas background</div>
+      {doc && activeTabId && isScene && selected.length === 0 && (
+        <section className="inspector-section" aria-label="Page properties">
+          <div className="inspector-section-title">Page</div>
+          <Row label="Nothing selected" value="Default style applies" />
+          <label className="inspector-toggle-row">
+            <span>Grid</span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="Show grid"
+              checked={!!doc.appState.gridModeEnabled}
+              disabled={readOnly}
+              onChange={(event) =>
+                applyPageState(activeTabId, {
+                  gridModeEnabled: event.target.checked,
+                  gridSize: event.target.checked ? doc.appState.gridSize ?? 20 : doc.appState.gridSize,
+                })
+              }
+            />
+          </label>
+          {(doc.appState.gridModeEnabled ?? false) && (
+            <label className="inspector-toggle-row">
+              <span>Grid size</span>
+              <select
+                aria-label="Grid size"
+                disabled={readOnly}
+                value={doc.appState.gridSize ?? 20}
+                onChange={(event) =>
+                  applyPageState(activeTabId, { gridSize: Number(event.target.value) })
+                }
+              >
+                <option value={10}>Small</option>
+                <option value={20}>Medium</option>
+                <option value={40}>Large</option>
+              </select>
+            </label>
+          )}
           <div className="canvas-bg-row" role="radiogroup" aria-label="Canvas background">
             {CANVAS_COLORS.map((c) => {
               const active =
@@ -191,19 +260,164 @@ export function Inspector() {
                 />
               </>
             )}
-            {selected[0].strokeColor && (
-              <Row
-                label="Stroke"
-                value={selected[0].strokeColor}
-                swatch={selected[0].strokeColor}
-              />
+            {stylable && (
+              <div className="inspector-style-grid">
+                <span className="inspector-style-label">Fill</span>
+                <div className="canvas-bg-row" role="radiogroup" aria-label="Fill color">
+                  <button
+                    role="radio"
+                    aria-checked={(first?.backgroundColor ?? "transparent") === TRANSPARENT}
+                    aria-label="Fill transparent"
+                    title="Transparent"
+                    className={`canvas-bg-swatch${(first?.backgroundColor ?? TRANSPARENT) === TRANSPARENT ? " active" : ""}`}
+                    onClick={() => style({ backgroundColor: TRANSPARENT })}
+                  >
+                    <span className="swatch-none" aria-hidden="true" />
+                  </button>
+                  {STYLE_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      role="radio"
+                      aria-checked={(first?.backgroundColor ?? "").toLowerCase() === c}
+                      aria-label={`Fill ${c}`}
+                      title={c}
+                      className={`canvas-bg-swatch${(first?.backgroundColor ?? "").toLowerCase() === c ? " active" : ""}`}
+                      style={{ background: c }}
+                      onClick={() => style({ backgroundColor: c })}
+                    />
+                  ))}
+                </div>
+
+                <span className="inspector-style-label">Stroke</span>
+                <div className="canvas-bg-row" role="radiogroup" aria-label="Stroke color">
+                  {STYLE_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      role="radio"
+                      aria-checked={(first?.strokeColor ?? "").toLowerCase() === c}
+                      aria-label={`Stroke ${c}`}
+                      title={c}
+                      className={`canvas-bg-swatch${(first?.strokeColor ?? "").toLowerCase() === c ? " active" : ""}`}
+                      style={{ background: c }}
+                      onClick={() => style({ strokeColor: c })}
+                    />
+                  ))}
+                </div>
+
+                <span className="inspector-style-label">Width</span>
+                <div className="inspector-segments" role="radiogroup" aria-label="Stroke width">
+                  {WIDTH_STEPS.map((step) => (
+                    <button
+                      key={step.label}
+                      role="radio"
+                      aria-checked={(first?.strokeWidth ?? 2) === step.value}
+                      aria-label={`Stroke width ${step.label}`}
+                      className={`segment${(first?.strokeWidth ?? 2) === step.value ? " active" : ""}`}
+                      onClick={() => style({ strokeWidth: step.value })}
+                    >
+                      {step.label}
+                    </button>
+                  ))}
+                </div>
+
+                <span className="inspector-style-label">Opacity</span>
+                <div className="inspector-segments" role="radiogroup" aria-label="Opacity">
+                  {OPACITY_STEPS.map((value) => (
+                    <button
+                      key={value}
+                      role="radio"
+                      aria-checked={(first?.opacity ?? 100) === value}
+                      aria-label={`Opacity ${value}%`}
+                      className={`segment${(first?.opacity ?? 100) === value ? " active" : ""}`}
+                      onClick={() => style({ opacity: value })}
+                    >
+                      {value}
+                    </button>
+                  ))}
+                </div>
+
+                {isLinear && (
+                  <>
+                    <span className="inspector-style-label">Style</span>
+                    <div className="inspector-segments" role="radiogroup" aria-label="Line style">
+                      {(["solid", "dashed"] as const).map((value) => (
+                        <button
+                          key={value}
+                          role="radio"
+                          aria-checked={(first?.strokeStyle ?? "solid") === value}
+                          aria-label={`Line style ${value}`}
+                          className={`segment${(first?.strokeStyle ?? "solid") === value ? " active" : ""}`}
+                          onClick={() => style({ strokeStyle: value })}
+                        >
+                          {value === "solid" ? "Solid" : "Dashed"}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="inspector-style-label">Start arrow</span>
+                    <div className="inspector-segments" role="radiogroup" aria-label="Start arrowhead">
+                      {(["none", "arrow"] as const).map((value) => (
+                        <button
+                          key={value}
+                          role="radio"
+                          aria-checked={(first?.startArrowhead ?? "none") === value}
+                          aria-label={`Start arrowhead ${value}`}
+                          className={`segment${(first?.startArrowhead ?? "none") === value ? " active" : ""}`}
+                          onClick={() => style({ startArrowhead: value })}
+                        >
+                          {value === "none" ? "None" : "Arrow"}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="inspector-style-label">End arrow</span>
+                    <div className="inspector-segments" role="radiogroup" aria-label="End arrowhead">
+                      {(["none", "arrow"] as const).map((value) => (
+                        <button
+                          key={value}
+                          role="radio"
+                          aria-checked={(first?.endArrowhead ?? "none") === value}
+                          aria-label={`End arrowhead ${value}`}
+                          className={`segment${(first?.endArrowhead ?? "none") === value ? " active" : ""}`}
+                          onClick={() => style({ endArrowhead: value })}
+                        >
+                          {value === "none" ? "None" : "Arrow"}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {sizeEditable && (
+                  <>
+                    <span className="inspector-style-label">Width</span>
+                    <input
+                      className="inspector-number"
+                      type="number"
+                      aria-label="Shape width"
+                      min={1}
+                      value={Math.round(single!.width)}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+                        if (Number.isFinite(value) && value > 0) style({ width: value });
+                      }}
+                    />
+                    <span className="inspector-style-label">Height</span>
+                    <input
+                      className="inspector-number"
+                      type="number"
+                      aria-label="Shape height"
+                      min={1}
+                      value={Math.round(single!.height)}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+                        if (Number.isFinite(value) && value > 0) style({ height: value });
+                      }}
+                    />
+                  </>
+                )}
+              </div>
             )}
-            {selected[0].backgroundColor && (
-              <Row
-                label="Fill"
-                value={selected[0].backgroundColor}
-                swatch={selected[0].backgroundColor}
-              />
+            {first && !stylable && first.strokeColor && (
+              <Row label="Stroke" value={first.strokeColor} swatch={first.strokeColor} />
             )}
           </>
         ) : (
@@ -239,18 +453,9 @@ function Row({
   return (
     <div className="inspector-row">
       <span className="inspector-label">{label}</span>
-      <span
-        className={`inspector-value${truncate ? " inspector-truncate" : ""}${valueClass ? ` ${valueClass}` : ""}`}
-        title={title ?? value}
-      >
-        {swatch && (
-          <span
-            className="inspector-swatch"
-            style={{ background: swatch }}
-            aria-hidden
-          />
-        )}
-        {value}
+      <span className={`inspector-value${valueClass ? ` ${valueClass}` : ""}`} title={title}>
+        {swatch && <span className="swatch" style={{ background: swatch }} />}
+        <span className={truncate ? "inspector-truncate" : undefined}>{value}</span>
       </span>
     </div>
   );

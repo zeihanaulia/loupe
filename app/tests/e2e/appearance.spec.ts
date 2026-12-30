@@ -17,10 +17,11 @@ test("canvas background: palette offers colors beyond black, WYSIWYG, persisted"
   await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
   await expect(page.locator(".tab")).toHaveCount(1);
 
-  // Inspector exposes the canvas background palette (DESIGN-SYSTEM §6.6)
+  // Inspector exposes the canvas background palette (DESIGN-SYSTEM §6.6,
+  // now under the contextual Page section)
   await page.getByTitle("Toggle Inspector (⇧⌘I)").click();
   const inspector = page.getByTestId("inspector");
-  await expect(inspector).toContainText("Canvas background");
+  await expect(inspector.getByRole("radiogroup", { name: "Canvas background" })).toBeVisible();
   const swatches = page.locator(".canvas-bg-swatch");
   await expect(swatches).toHaveCount(9); // 7 light + 2 non-black darks
 

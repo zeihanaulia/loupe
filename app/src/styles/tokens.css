@@ -65,8 +65,9 @@
   --space-5: 20px;
 
   /* Chrome sizing (macOS: kontrol 28pt default / 20pt min — §4) */
-  --toolbar-height: 40px;
+  --toolbar-height: 44px;
   --shapes-sidebar-width: 240px;
+  --inspector-width: 260px;
   --shapes-preview-size: 40px;
   --tabbar-height: 32px;
   --statusbar-height: 24px;

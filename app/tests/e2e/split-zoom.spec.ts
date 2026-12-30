@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { bootSeeded } from "./helpers";
+import { bootSeeded, splitSideBySide } from "./helpers";
 
 test("modifier-wheel zoom affects only the targeted split pane", async ({ page }) => {
   await bootSeeded(page);
   await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
   await expect(page.locator(".tab")).toHaveCount(1);
-  await page.getByTitle("Split Editor Side by Side (⌘\\)").click();
+  await splitSideBySide(page);
   const groups = page.locator(".group");
   await expect(groups).toHaveCount(2);
   const left = groups.nth(0).locator(".pane.active");
@@ -31,7 +31,7 @@ test("trackpad pinch affects only the targeted split pane", async ({ page }) => 
   await bootSeeded(page);
   await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
   await expect(page.locator(".tab")).toHaveCount(1);
-  await page.getByTitle("Split Editor Side by Side (⌘\\)").click();
+  await splitSideBySide(page);
   const left = page.locator(".group").nth(0).locator(".pane.active");
   const right = page.locator(".group").nth(1).locator(".pane.active");
   await expect(left).toBeVisible();

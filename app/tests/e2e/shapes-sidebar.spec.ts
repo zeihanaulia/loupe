@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { bootSeeded, readFs } from "./helpers";
+import { bootSeeded, readFs, splitSideBySide } from "./helpers";
 
 test("uses additional infrastructure symbols offline with an existing library selection", async ({ page, context }) => {
   await bootSeeded(page);
@@ -257,7 +257,7 @@ test("searches and inserts shapes from the sidebar rather than the toolbar", asy
   await expect.poll(async () => Object.keys(JSON.parse((await readFs(page, "/docs/alpha.excalidraw"))!).files).length).toBe(1);
   await sidebar.getByRole("button", { name: "Close Shapes" }).click();
   await expect(sidebar).toHaveCount(0);
-  await page.getByRole("button", { name: "Shapes", exact: true }).click();
+  await page.getByRole("button", { name: "Toggle Shapes sidebar" }).click();
   await expect(sidebar).toBeVisible();
 });
 
@@ -291,7 +291,7 @@ test("dragging a shape embeds it at the drop position", async ({ page }) => {
 test("dropping on a read-only split does not modify the document", async ({ page }) => {
   await bootSeeded(page);
   await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
-  await page.getByTitle("Split Editor Side by Side (⌘\\)").click();
+  await splitSideBySide(page);
   const target = page.locator('.pane.active[data-readonly="true"]');
   await expect(target).toBeVisible();
   await page.locator(".group").first().locator(".tab").click();

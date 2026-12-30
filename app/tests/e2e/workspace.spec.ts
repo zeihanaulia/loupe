@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { bootSeeded, drawRect, readFs } from "./helpers";
+import { bootSeeded, drawRect, readFs, splitSideBySide } from "./helpers";
 
 test("multi-document workspace: open, split, drag, edit, save, restore", async ({
   page,
@@ -28,7 +28,7 @@ test("multi-document workspace: open, split, drag, edit, save, restore", async (
 
   // --- split editor: side-by-side groups (acceptance #4) ---
   // active tab is alpha → group 2 opens as a SECOND VIEW of alpha
-  await page.getByTitle("Split Editor Side by Side (⌘\\)").click();
+  await splitSideBySide(page);
   await expect(page.locator(".group")).toHaveCount(2);
   await expect(page.locator(".group").nth(1).locator(".tab")).toHaveCount(1);
   await expect(page.locator(".group").nth(0).locator(".pane:visible")).toHaveCount(1);
