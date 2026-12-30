@@ -275,7 +275,18 @@ bottom-right zoom controls · bottom status bar.
   defaults open, has a close control and toolbar toggle, a permanently labeled
   search field, collapsible groups of preview buttons, and an SVG import
   action. A More shapes button opens a Libraries view within the same sidebar;
-  labeled checkboxes enable bundled groups, with Back and Close controls.
+  the view is a grouped picker — a collapsible **Bundled** group and a
+  collapsible **Optional** group, each carrying its availability status in the
+  group header (secondary disclosure at group level), with Back and Close
+  controls. Every library row is a real thumbnail strip (two symbols) plus the
+  library name, caption metadata, and a pill switch on the right — a labeled
+  checkbox styled with `radius.pill`. Bundled groups are enabled with these
+  labeled switches. Optional rows that have no local assets yet show an honest
+  empty preview frame (dashed, no fabricated thumbnails) and an explicit
+  Install button instead of a switch; installed optional rows switch like
+  bundled ones and gain real thumbnails. Optional rows state their
+  installation status as text: "Not installed", "Installing…" or
+  "Installed · Available offline".
   Locally bundled technology groups disclose source, license and total SVG size
   beneath the library name in secondary caption text.
   Optional libraries display their pinned source, download size, license and
@@ -328,6 +339,9 @@ bottom-right zoom controls · bottom status bar.
 - `bg.secondary` background, `border.hairline` in `separator` color on the left edge.
 - Three sections: **Document** (name, path, element count, save status), **Canvas background** (swatch palette), and **Selection** (count/type, position, size, stroke/fill colors).
 - The Canvas background palette must include light colors (white, cream `#fffce8`, gray `#f8f9fa`, light blue `#f5faff`, mint, pink) **plus non-black darks** (`#1c1c1e`, `#26324a`) — never only black/white.
+- Toggle rows (Grid) use the shared pill-switch presentation — a labeled
+  checkbox styled with `radius.pill`, keeping `role="switch"` — matching the
+  Libraries picker switches.
 - Section labels: `type.subheadline` in `label-secondary`; values: `type.callout` in `label-primary`.
 - Flat label–value row pairs; **never** wrap them in cards/rounded containers (avoid web-dashboard patterns).
 

@@ -35,6 +35,13 @@ test("drags a shape even when native WebView consumes HTML drop events", async (
 test("searches available libraries without changing activation", async ({ page }) => {
   await bootSeeded(page);
   await page.getByRole("button", { name: "More shapes" }).click();
+  // The picker is grouped: Bundled and Optional sections with disclosure.
+  await expect(
+    page.locator(".library-group > summary").filter({ hasText: "Bundled" }),
+  ).toBeVisible();
+  await expect(
+    page.locator(".library-group > summary").filter({ hasText: "Optional" }),
+  ).toContainText("0 of 4 installed");
   const search = page.getByRole("searchbox", { name: "Search libraries" });
   await search.fill("flowchart");
   await expect(page.getByRole("checkbox", { name: "Flowchart" })).toBeVisible();

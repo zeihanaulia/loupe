@@ -38,6 +38,7 @@
   --radius-small: 5px;
   --radius-medium: 8px;
   --radius-large: 12px;
+  --radius-pill: 999px; /* DESIGN-SYSTEM §5.3 radius.pill */
   --border-hairline: 1px;
 
   /* §3.2 Tipografi (macOS text styles) */

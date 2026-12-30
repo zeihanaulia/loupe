@@ -15,6 +15,9 @@ test("installs only on request, rejects tampering, and uses the installed pack o
   await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
   await page.getByRole("button", { name: "More shapes" }).click();
   await expect(page.getByText(/Lucide 0.468.0 · ISC · 824 bytes/)).toBeVisible();
+  const sampleRow = page.locator(".library-row").filter({ hasText: "Lucide sample" });
+  await expect(sampleRow.locator(".library-status")).toHaveText("Not installed");
+  await expect(sampleRow.locator(".library-preview img")).toHaveCount(0);
   expect(requests).toBe(0);
   await page.getByRole("button", { name: "Install Lucide sample" }).click();
   await expect(page.getByRole("alert")).toContainText(/integrity/i);
@@ -22,6 +25,8 @@ test("installs only on request, rejects tampering, and uses the installed pack o
   tampered = false;
   await page.getByRole("button", { name: "Install Lucide sample" }).click();
   await expect(page.getByRole("checkbox", { name: "Lucide sample" })).toBeChecked();
+  await expect(sampleRow.locator(".library-status")).toHaveText("Installed · Available offline");
+  await expect(sampleRow.locator(".library-preview img")).toHaveCount(1);
   expect(requests).toBe(2);
   await context.setOffline(true);
   await page.getByRole("button", { name: "Back to Shapes" }).click();
@@ -62,6 +67,9 @@ test("installs a verified multi-icon collection atomically and drags a searched 
   broken = false;
   await page.getByRole("button", { name: "Install Lucide infrastructure" }).click();
   await expect(page.getByRole("checkbox", { name: "Lucide infrastructure" })).toBeChecked();
+  const infraRow = page.locator(".library-row").filter({ hasText: "Lucide infrastructure" });
+  await expect(infraRow.locator(".library-status")).toHaveText("Installed · Available offline");
+  await expect(infraRow.locator(".library-preview img")).toHaveCount(2);
   await context.setOffline(true);
   await page.getByRole("button", { name: "Back to Shapes" }).click();
   await page.getByLabel("Search shapes").fill("workflow");

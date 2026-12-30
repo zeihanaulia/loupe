@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
 import { importSvgAsset, insertGeneralShape } from "../lib/actions";
 import { generalShapes } from "../lib/generalShapes";
 import { offlineLibraries, offlineSymbols, searchOfflineSymbols, technologyManifest } from "../lib/offlineSymbols";
@@ -19,6 +19,79 @@ function readLibraries(): string[] {
     }
   } catch { /* Use defaults when storage is unavailable or malformed. */ }
   return offlineLibraries.map((library) => library.id);
+}
+
+interface OptionalLibraryRowProps {
+  name: string;
+  hidden: boolean;
+  caption: string;
+  note?: string;
+  provenance: ReactNode;
+  checksums?: ReactNode;
+  preview: Array<{ id: string; svg: string }>;
+  colored?: boolean;
+  installed: boolean;
+  installing: boolean;
+  enabled: boolean;
+  error?: string | null;
+  install: () => Promise<boolean>;
+  onToggle: (checked: boolean) => void;
+}
+
+/**
+ * One download-on-request library row in the Libraries picker: a real
+ * thumbnail strip once local assets exist, an honest empty frame before
+ * installation (never fabricated previews), explicit installation status
+ * text, a pill switch when installed, and secondary provenance/checksum
+ * disclosures.
+ */
+function OptionalLibraryRow({
+  name, hidden, caption, note, provenance, checksums, preview, colored,
+  installed, installing, enabled, error, install, onToggle,
+}: OptionalLibraryRowProps) {
+  const status = installing ? "Installing…" : installed ? "Installed · Available offline" : "Not installed";
+  return (
+    <>
+      <div className="library-row" hidden={hidden}>
+        <span
+          className={`library-preview${installed ? "" : " library-preview-empty"}${colored ? " library-preview-color" : ""}`}
+          aria-hidden="true"
+        >
+          {installed && preview.slice(0, 2).map((symbol) => (
+            <img key={symbol.id} src={`data:image/svg+xml,${encodeURIComponent(symbol.svg)}`} alt="" />
+          ))}
+        </span>
+        <span>
+          {name}
+          <small className="library-meta">{caption}</small>
+          {note && <small className="library-meta">{note}</small>}
+          <small className="library-status">{status}</small>
+          <details className="library-provenance">
+            <summary>Provenance</summary>
+            {provenance}
+          </details>
+          {checksums && (
+            <details>
+              <summary>Asset checksums</summary>
+              {checksums}
+            </details>
+          )}
+        </span>
+        {installed ? (
+          <label>
+            <input aria-label={name} type="checkbox" checked={enabled}
+              onChange={(event) => onToggle(event.target.checked)} /> Enabled
+          </label>
+        ) : (
+          <button className="tool-button" disabled={installing} aria-label={`Install ${name}`}
+            onClick={() => void install().then((ok) => { if (ok) onToggle(true); })}>
+            {installing ? "Installing…" : "Install"}
+          </button>
+        )}
+      </div>
+      {error && <p className="shapes-empty" role="alert">{error}</p>}
+    </>
+  );
 }
 
 export function ShapesSidebar({ onClose }: { onClose: () => void }) {
@@ -70,8 +143,16 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
   const hasResults = groups.some((group) => group.symbols.length > 0);
   const libraryQuery = librarySearch.trim().toLowerCase();
   const matchesLibrary = (name: string) => name.toLowerCase().includes(libraryQuery);
-  const hasLibraryResults = [...offlineLibraries.map((library) => library.name),
-    "Lucide sample", "Lucide infrastructure", "Devicon technology", "Devicon operations"].some(matchesLibrary);
+  const bundledMatches = offlineLibraries.some((library) => matchesLibrary(library.name));
+  const optionalNames = ["Lucide sample", "Lucide infrastructure", "Devicon technology", "Devicon operations"];
+  const optionalMatches = optionalNames.some(matchesLibrary);
+  const hasLibraryResults = bundledMatches || optionalMatches;
+  const installedOptional = [
+    !!installedSvg,
+    collection.symbols.length > 0,
+    devicon.symbols.length > 0,
+    operations.symbols.length > 0,
+  ].filter(Boolean).length;
 
   function setLibrary(id: string, checked: boolean) {
     setEnabled((previous) => {
@@ -113,118 +194,101 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
               <span>Search libraries</span>
               <input type="search" value={librarySearch} onChange={(event) => setLibrarySearch(event.target.value)} placeholder="Search libraries" />
             </label>
-            <p className="shapes-empty">Bundled libraries · Available offline</p>
-            {offlineLibraries.filter((library) => matchesLibrary(library.name)).map((library) => (
-              <label className="library-row" key={library.id}>
-                <span className="library-preview" aria-hidden="true">
-                  {library.symbolIds.slice(0, 2).map((id) => {
-                    const symbol = offlineSymbols.find((item) => item.id === id);
-                    return symbol && <img key={id} src={`data:image/svg+xml,${encodeURIComponent(symbol.svg)}`} alt="" />;
-                  })}
-                </span>
-                <span>{library.name}{library.id === "technology" && (
-                  <small className="library-meta">Loupe original · MIT · {technologyManifest.reduce((sum, asset) => sum + asset.bytes, 0)} bytes</small>
-                )}</span>
-                <input type="checkbox" checked={enabled.includes(library.id)}
-                  onChange={(event) => setLibrary(library.id, event.target.checked)} />
-              </label>
-            ))}
-            <div className="library-row" hidden={!matchesLibrary("Lucide sample")}>
-              <span>Lucide sample
-                <small className="library-meta">Lucide 0.468.0 · ISC · 824 bytes</small>
-                <details className="library-provenance">
-                  <summary>Provenance</summary>
+            <details className="library-group" open hidden={!bundledMatches}>
+              <summary>Bundled <small className="library-meta">Available offline</small></summary>
+              {offlineLibraries.filter((library) => matchesLibrary(library.name)).map((library) => (
+                <label className="library-row" key={library.id}>
+                  <span className="library-preview" aria-hidden="true">
+                    {library.symbolIds.slice(0, 2).map((id) => {
+                      const symbol = offlineSymbols.find((item) => item.id === id);
+                      return symbol && <img key={id} src={`data:image/svg+xml,${encodeURIComponent(symbol.svg)}`} alt="" />;
+                    })}
+                  </span>
+                  <span>{library.name}{library.id === "technology" && (
+                    <small className="library-meta">Loupe original · MIT · {technologyManifest.reduce((sum, asset) => sum + asset.bytes, 0)} bytes</small>
+                  )}</span>
+                  <input type="checkbox" checked={enabled.includes(library.id)}
+                    onChange={(event) => setLibrary(library.id, event.target.checked)} />
+                </label>
+              ))}
+            </details>
+            <details className="library-group" open hidden={!optionalMatches}>
+              <summary>Optional <small className="library-meta">{installedOptional} of {optionalNames.length} installed</small></summary>
+              <OptionalLibraryRow
+                name="Lucide sample"
+                hidden={!matchesLibrary("Lucide sample")}
+                caption="Lucide 0.468.0 · ISC · 824 bytes"
+                provenance={<>
                   <small className="library-meta">{lucideSample.source}</small>
                   <small className="library-meta">SHA-256: {lucideSample.sha256}</small>
-                </details>
-              </span>
-              {installedSvg ? (
-                <label><input aria-label="Lucide sample" type="checkbox" checked={enabled.includes(lucideSample.id)}
-                  onChange={(event) => setLibrary(lucideSample.id, event.target.checked)} /> Enabled</label>
-              ) : (
-                <button className="tool-button" disabled={installing} aria-label="Install Lucide sample"
-                  onClick={() => void install().then((ok) => { if (ok) setLibrary(lucideSample.id, true); })}>
-                  {installing ? "Installing…" : "Install"}
-                </button>
-              )}
-            </div>
-            {error && <p className="shapes-empty" role="alert">{error}</p>}
-            <div className="library-row" hidden={!matchesLibrary("Lucide infrastructure")}>
-              <span>Lucide infrastructure
-                <small className="library-meta">Lucide 0.468.0 · ISC · 3,558 bytes · 8 icons</small>
-                <details className="library-provenance">
-                  <summary>Provenance</summary>
-                  <small className="library-meta">{lucideCollection.source}</small>
-                </details>
-                <details><summary>Asset checksums</summary>
-                  {lucideCollection.assets.map((asset) => (
-                    <small className="library-meta" key={asset.id}>{asset.id}.svg · {asset.bytes} bytes · SHA-256: {asset.sha256}</small>
-                  ))}
-                </details>
-              </span>
-              {collection.symbols.length ? (
-                <label><input aria-label="Lucide infrastructure" type="checkbox" checked={enabled.includes(lucideCollection.id)}
-                  onChange={(event) => setLibrary(lucideCollection.id, event.target.checked)} /> Enabled</label>
-              ) : (
-                <button className="tool-button" disabled={collection.installing} aria-label="Install Lucide infrastructure"
-                  onClick={() => void collection.install().then((ok) => { if (ok) setLibrary(lucideCollection.id, true); })}>
-                  {collection.installing ? "Installing…" : "Install"}
-                </button>
-              )}
-            </div>
-            {collection.error && <p className="shapes-empty" role="alert">{collection.error}</p>}
-            <div className="library-row" hidden={!matchesLibrary("Devicon technology")}>
-              <span>Devicon technology
-                <small className="library-meta">Devicon v2.18.0 · MIT · 26,687 bytes · 5 icons</small>
-                <small className="library-meta">Trademarks belong to their owners; identify products only, without implying endorsement. Follow each brand policy.</small>
-                <details className="library-provenance">
-                  <summary>Provenance</summary>
+                </>}
+                preview={installedSvg ? [{ id: lucideSample.symbolId, svg: installedSvg }] : []}
+                installed={!!installedSvg}
+                installing={installing}
+                enabled={enabled.includes(lucideSample.id)}
+                error={error}
+                install={install}
+                onToggle={(checked) => setLibrary(lucideSample.id, checked)}
+              />
+              <OptionalLibraryRow
+                name="Lucide infrastructure"
+                hidden={!matchesLibrary("Lucide infrastructure")}
+                caption="Lucide 0.468.0 · ISC · 3,558 bytes · 8 icons"
+                provenance={<small className="library-meta">{lucideCollection.source}</small>}
+                checksums={lucideCollection.assets.map((asset) => (
+                  <small className="library-meta" key={asset.id}>{asset.id}.svg · {asset.bytes} bytes · SHA-256: {asset.sha256}</small>
+                ))}
+                preview={collection.symbols}
+                installed={collection.symbols.length > 0}
+                installing={collection.installing}
+                enabled={enabled.includes(lucideCollection.id)}
+                error={collection.error}
+                install={() => collection.install()}
+                onToggle={(checked) => setLibrary(lucideCollection.id, checked)}
+              />
+              <OptionalLibraryRow
+                name="Devicon technology"
+                hidden={!matchesLibrary("Devicon technology")}
+                caption="Devicon v2.18.0 · MIT · 26,687 bytes · 5 icons"
+                note="Trademarks belong to their owners; identify products only, without implying endorsement. Follow each brand policy."
+                provenance={<>
                   <small className="library-meta">Devicon · Copyright © 2015 konpa · MIT notice included</small>
                   <small className="library-meta">{deviconCollection.source}</small>
-                </details>
-                <details><summary>Asset checksums</summary>
-                  {deviconCollection.assets.map((asset) => (
-                    <small className="library-meta" key={asset.id}>{asset.id} · {asset.bytes} bytes · SHA-256: {asset.sha256}</small>
-                  ))}
-                </details>
-              </span>
-              {devicon.symbols.length ? (
-                <label><input aria-label="Devicon technology" type="checkbox" checked={enabled.includes(deviconCollection.id)}
-                  onChange={(event) => setLibrary(deviconCollection.id, event.target.checked)} /> Enabled</label>
-              ) : (
-                <button className="tool-button" disabled={devicon.installing} aria-label="Install Devicon technology"
-                  onClick={() => void devicon.install().then((ok) => { if (ok) setLibrary(deviconCollection.id, true); })}>
-                  {devicon.installing ? "Installing…" : "Install"}
-                </button>
-              )}
-            </div>
-            {devicon.error && <p className="shapes-empty" role="alert">{devicon.error}</p>}
-            <div className="library-row" hidden={!matchesLibrary("Devicon operations")}>
-              <span>Devicon operations
-                <small className="library-meta">Devicon v2.18.0 · MIT · 10,724 bytes · 6 icons</small>
-                <small className="library-meta">Trademarks belong to their owners; identify products only, without implying endorsement. Follow each brand policy.</small>
-                <details className="library-provenance">
-                  <summary>Provenance</summary>
+                </>}
+                checksums={deviconCollection.assets.map((asset) => (
+                  <small className="library-meta" key={asset.id}>{asset.id} · {asset.bytes} bytes · SHA-256: {asset.sha256}</small>
+                ))}
+                preview={devicon.symbols}
+                colored
+                installed={devicon.symbols.length > 0}
+                installing={devicon.installing}
+                enabled={enabled.includes(deviconCollection.id)}
+                error={devicon.error}
+                install={() => devicon.install()}
+                onToggle={(checked) => setLibrary(deviconCollection.id, checked)}
+              />
+              <OptionalLibraryRow
+                name="Devicon operations"
+                hidden={!matchesLibrary("Devicon operations")}
+                caption="Devicon v2.18.0 · MIT · 10,724 bytes · 6 icons"
+                note="Trademarks belong to their owners; identify products only, without implying endorsement. Follow each brand policy."
+                provenance={<>
                   <small className="library-meta">Devicon · Copyright © 2015 konpa · MIT notice included</small>
                   <small className="library-meta">{deviconOperations.source}</small>
-                </details>
-                <details><summary>Asset checksums</summary>
-                  {deviconOperations.assets.map((asset) => (
-                    <small className="library-meta" key={asset.id}>{asset.id} · {asset.bytes} bytes · SHA-256: {asset.sha256}</small>
-                  ))}
-                </details>
-              </span>
-              {operations.symbols.length ? (
-                <label><input aria-label="Devicon operations" type="checkbox" checked={enabled.includes(deviconOperations.id)}
-                  onChange={(event) => setLibrary(deviconOperations.id, event.target.checked)} /> Enabled</label>
-              ) : (
-                <button className="tool-button" disabled={operations.installing} aria-label="Install Devicon operations"
-                  onClick={() => void operations.install().then((ok) => { if (ok) setLibrary(deviconOperations.id, true); })}>
-                  {operations.installing ? "Installing…" : "Install"}
-                </button>
-              )}
-            </div>
-            {operations.error && <p className="shapes-empty" role="alert">{operations.error}</p>}
+                </>}
+                checksums={deviconOperations.assets.map((asset) => (
+                  <small className="library-meta" key={asset.id}>{asset.id} · {asset.bytes} bytes · SHA-256: {asset.sha256}</small>
+                ))}
+                preview={operations.symbols}
+                colored
+                installed={operations.symbols.length > 0}
+                installing={operations.installing}
+                enabled={enabled.includes(deviconOperations.id)}
+                error={operations.error}
+                install={() => operations.install()}
+                onToggle={(checked) => setLibrary(deviconOperations.id, checked)}
+              />
+            </details>
             {!hasLibraryResults && <p className="shapes-empty">No matching libraries.</p>}
           </>
         ) : (
