@@ -16,8 +16,11 @@ so the screenshots are not pixel-equivalent.
 
 ![Current dark Libraries at 1920×1080](after/14-libraries-dark-1920x1080.png)
 
-**Acceptance is not complete.** The matrix is an honest reference-based
-assessment, not a claim of visual or native interaction parity.
+**Merged on owner approval (PR #4, `d6e88fa`).** This matrix stays an honest
+reference-based assessment: rows marked PARTIAL/DEFERRED are known,
+deliberately documented differences — not a claim of visual or native
+interaction parity. Native WKWebView acceptance remains outstanding (manual
+checklist in `docs/ui-parity.md`).
 
 ## 1. Side-by-side state pairs
 

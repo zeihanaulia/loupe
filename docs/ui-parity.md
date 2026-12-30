@@ -1,9 +1,9 @@
 # UI/UX parity — diagrams.net-style editor shell (2026-12-30)
 
-**Status:** implementation is in progress on `feat/ui-parity-shell`;
-visual differences and reported connector behavior remain under review.
-Merge requires owner visual and native approval; automated tests alone are
-not approval.
+**Status:** merged to `main` via PR #4 (`d6e88fa`) on explicit owner
+approval. Visual differences and the reported connector behavior remain
+documented for follow-up; automated tests alone were not approval.
+Per-task screenshot evidence: `docs/ui-parity/recap/`.
 
 **References:** six screenshots supplied by the owner are stored locally
 under `docs/ui-parity/reference/` and intentionally excluded from Git. The

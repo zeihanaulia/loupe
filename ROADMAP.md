@@ -2,11 +2,14 @@
 
 > Derived from the research report `reports/Loupe viewer project research.md` (Dec 28, 2026) with one amendment: **tabs + split view were promoted to the v1 headline feature** (user decision, Dec 28, 2026).
 
-**Status (Dec 30, 2026):** the multi-engine branch (`119a343`) and initial
-editor shell (PR #3, `7ee0955`) were merged. Follow-up PR #4 remains open:
-its reference-based visual assessment records material differences and native
-acceptance is outstanding. The owner-provided references are stored locally,
-not committed; see `docs/ui-parity/comparison.md` and `docs/ui-parity.md`.
+**Status (Dec 30, 2026):** the multi-engine branch (`119a343`), the initial
+editor shell (PR #3, `7ee0955`) and the review-fix follow-up (PR #4,
+`d6e88fa`) are merged — PR #4 on explicit owner approval after visual review.
+Its reference-based visual assessment still records material differences
+(`docs/ui-parity/comparison.md`), and native WKWebView acceptance is
+outstanding. The owner-provided references are stored locally,
+not committed; see `docs/ui-parity/comparison.md`, `docs/ui-parity.md` and the
+per-task screenshot recap in `docs/ui-parity/recap/`.
 The reported disappearing-connector case has not yet been reproduced.
 Bundled shape
 libraries plus explicitly installed optional icon packs are live in the
