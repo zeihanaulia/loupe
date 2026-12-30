@@ -40,6 +40,8 @@ export interface LoupePlatform {
   draftSave(key: string, contents: string): Promise<void>;
   draftLoad(key: string): Promise<string | null>;
   draftDelete(key: string): Promise<void>;
+  /** True if two document paths address the same platform draft. */
+  sameDraftKey(a: string, b: string): boolean;
   /** Test hooks — only implemented by the browser platform. */
   __seed?(path: string, contents: string): void;
   __touch?(path: string): void;
@@ -197,6 +199,7 @@ export const browserPlatform: LoupePlatform = {
   async draftDelete(key) {
     localStorage.removeItem(DRAFT_PREFIX + key);
   },
+  sameDraftKey: (a, b) => a === b,
   /* test hooks (browser only) */
   __seed: (path, contents) => fs.seed(path, contents),
   __touch: (path) => fs.touch(path),
@@ -320,7 +323,7 @@ export const tauriPlatform: LoupePlatform = {
     );
     try {
       return await readTextFile(
-        `${key.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`,
+        `${nativeDraftKey(key)}.json`,
         { baseDir: BaseDirectory.AppData },
       );
     } catch {
@@ -328,7 +331,13 @@ export const tauriPlatform: LoupePlatform = {
     }
   },
   draftDelete: (key) => tauri<void>("draft_delete", { key }),
+  sameDraftKey: (a, b) => nativeDraftKey(a) === nativeDraftKey(b),
 };
+
+/** Match Rust's character-by-character flattening, including Unicode. */
+function nativeDraftKey(key: string): string {
+  return key.replace(/[^a-zA-Z0-9._-]/gu, "_");
+}
 
 export const platform: LoupePlatform = isTauri ? tauriPlatform : browserPlatform;
 
