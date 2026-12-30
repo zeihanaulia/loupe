@@ -186,7 +186,8 @@ Elevation only marks layers that are genuinely on top — never stack decorative
   its bounds. Dragging a control to another supported shape creates a real
   editable, bound arrow in one undo step. Controls must follow zoom, pan and
   selection, be keyboard accessible, and never appear in read-only views.
-  Unsupported element geometry must not produce a misleading control.
+  Unsupported element geometry must not produce a misleading control. Mind
+  map topics use their own add-child control instead of quick-connect handles.
 - The toolbar wraps around the window controls (no permanent safe area); sidebar and tab toggles live in the **View** menu.
 - Window state (active/inactive) uses system-defined appearances.
 

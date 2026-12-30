@@ -333,3 +333,20 @@ test("topic + button adds a child and the connector is drawn between the boxes",
   await page.waitForTimeout(300);
   await page.screenshot({ path: "test-results/mindmap-connector-visible.png" });
 });
+
+test("selected mind-map topics keep their add button without quick-connect overlap", async ({ page }) => {
+  await bootSeeded(page);
+  await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
+  const pane = page.locator(".pane.active");
+  await pane.click({ button: "right", position: { x: 640, y: 460 } });
+  await page.locator(".context-menu").locator('[data-menu-id="mm-new"]').click();
+  await expect.poll(async () => (await getState(page)).docs[0].mindmap?.topics ?? 0).toBe(1);
+  const root = rootRect(await getState(page));
+  const point = await topicPos(page, root.topicId);
+  await page.mouse.click(point.x, point.y);
+  await expect(page.getByRole("button", { name: /Connect (top|right|bottom|left)/ })).toHaveCount(0);
+  const plus = page.getByRole("button", { name: "Add child topic" });
+  await expect(plus).toBeVisible();
+  await plus.click();
+  await expect.poll(async () => (await getState(page)).docs[0].mindmap?.topics ?? 0).toBe(2);
+});

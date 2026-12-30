@@ -380,7 +380,7 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
           const selected = elements.filter((element) => appState.selectedElementIds[element.id]);
           const element = selected.length === 1 ? selected[0] : null;
           const rect = paneRef.current?.getBoundingClientRect();
-          const next = active && editable && element && isConnectable(element) && rect ? {
+          const next = active && editable && element && isConnectable(element) && !topicMeta(element) && rect ? {
             id: element.id,
             x: (element.x + appState.scrollX) * appState.zoom.value + appState.offsetLeft - rect.left,
             y: (element.y + appState.scrollY) * appState.zoom.value + appState.offsetTop - rect.top,
