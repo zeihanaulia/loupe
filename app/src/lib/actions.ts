@@ -258,7 +258,29 @@ export async function closeTabById(tabId: string): Promise<void> {
   useWorkspace.getState().closeTab(tabId);
 }
 
+/**
+ * The new view created by a split mounts from COMMITTED store state, and its
+ * mount echo goes back through onChange. Flush the in-flight debounced edit
+ * first, or that echo overwrites the pending commit with the pre-edit scene —
+ * the reported "disappearing connector" race (connector created, split within
+ * the 200ms commit window, connector gone from every view).
+ */
+function flushDocAboutToBeSplit(): void {
+  const ws = useWorkspace.getState();
+  const group = ws.groups.find((g) => g.id === ws.activeGroupId) ?? ws.groups[0];
+  const tab = group?.activeTabId ? ws.tabs[group.activeTabId] : null;
+  if (tab) useDocuments.getState().flush(tab.docId);
+}
+
 export function splitActive(orientation: SplitOrientation): void {
+  flushDocAboutToBeSplit();
+  useWorkspace.getState().split(orientation);
+}
+
+/** Tab context menu: focus `tabId`, flush its document, then split. */
+export function splitTab(tabId: string, orientation: SplitOrientation): void {
+  useWorkspace.getState().focusTab(tabId);
+  flushDocAboutToBeSplit();
   useWorkspace.getState().split(orientation);
 }
 

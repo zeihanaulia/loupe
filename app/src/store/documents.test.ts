@@ -5,6 +5,7 @@ import { platform } from "../lib/platform";
 import { usePrompt } from "./promptStore";
 import { loadScene } from "../lib/excalidrawIO";
 import { sampleJson } from "../test/fixtures";
+import { splitActive } from "../lib/actions";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** All confirmations now go through the in-app prompt modal. */
@@ -368,6 +369,20 @@ describe("documents — Mermaid source lifecycle (acceptance: native .mmd round-
     expect(useDocuments.getState().applyText(docId, "graph LR\n", `view_${primary}`)).toBe(true);
     useDocuments.getState().flush(docId);
     expect(useDocuments.getState().docs[docId].json).toBe("graph LR\n");
+  });
+
+  it("flushes in-flight edits before splitting so the new view cannot clobber them", async () => {
+    seed(mmdPath, source);
+    const { docId } = await useDocuments.getState().openPath(mmdPath);
+    const primary = Object.keys(useWorkspace.getState().tabs)[0];
+    const edited = `${source}  C[API] --> B\n`;
+    expect(useDocuments.getState().applyText(docId, edited, `view_${primary}`)).toBe(true);
+    // Deliberately NO manual flush: the split action must commit the pending
+    // edit itself. The second view mounts from committed store state, so an
+    // unflushed edit would be overwritten by the mount echo (the reported
+    // disappearing-connector race).
+    splitActive("horizontal");
+    expect(useDocuments.getState().docs[docId].json).toBe(edited);
   });
 
   it("preserves the source bytes when opening a malformed .mmd is attempted as JSON", async () => {

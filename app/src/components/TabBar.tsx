@@ -3,7 +3,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { editableTabForDoc, useWorkspace } from "../store/workspace";
 import { useDocuments } from "../store/documents";
-import { closeTabById, closeOtherTabs, revealInFinder } from "../lib/actions";
+import { closeTabById, closeOtherTabs, revealInFinder, splitTab } from "../lib/actions";
 import { useContextMenu } from "../store/contextMenu";
 import { IconClose } from "./icons";
 
@@ -43,19 +43,13 @@ function Tab({ tabId, active, groupId }: TabProps) {
             id: "split-right",
             label: "Split Right",
             disabled: groupCount >= 4,
-            onClick: () => {
-              useWorkspace.getState().focusTab(tabId);
-              useWorkspace.getState().split("horizontal");
-            },
+            onClick: () => splitTab(tabId, "horizontal"),
           },
           {
             id: "split-down",
             label: "Split Down",
             disabled: groupCount >= 4,
-            onClick: () => {
-              useWorkspace.getState().focusTab(tabId);
-              useWorkspace.getState().split("vertical");
-            },
+            onClick: () => splitTab(tabId, "vertical"),
           },
           { kind: "sep" },
           {
