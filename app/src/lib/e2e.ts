@@ -37,6 +37,7 @@ export function registerE2EHooks(): void {
         | { scrollX?: number; scrollY?: number; zoom?: { value?: number } }
         | undefined;
       return {
+        viewFiles: api?.getFiles() ?? {},
         docs: Object.values(useDocuments.getState().docs).map((d) => {
           const topics = d.elements
             .map((el) => ({ el, meta: topicMeta(el) }))

@@ -15,6 +15,7 @@ test("modifier-wheel zoom affects only the targeted split pane", async ({ page }
   await left.click({ position: { x: 200, y: 200 } });
   const initialLeft = await page.evaluate(() => window.__loupe!.__state().view!.zoom);
   await right.click({ position: { x: 200, y: 200 } });
+  await expect(groups.nth(1)).not.toHaveClass(/group-inactive/);
   const initialRight = await page.evaluate(() => window.__loupe!.__state().view!.zoom);
   await left.click({ position: { x: 200, y: 200 } });
   await page.keyboard.down("Meta");
@@ -22,6 +23,7 @@ test("modifier-wheel zoom affects only the targeted split pane", async ({ page }
   await page.keyboard.up("Meta");
   await expect.poll(() => page.evaluate(() => window.__loupe!.__state().view!.zoom)).toBeGreaterThan(initialLeft);
   await right.click({ position: { x: 200, y: 200 } });
+  await expect(groups.nth(1)).not.toHaveClass(/group-inactive/);
   expect(await page.evaluate(() => window.__loupe!.__state().view!.zoom)).toBe(initialRight);
 });
 

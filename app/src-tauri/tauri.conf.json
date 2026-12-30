@@ -36,8 +36,13 @@
     "fileAssociations": [
       {
         "name": "Excalidraw Drawing",
-        "role": "Viewer",
+        "role": "Editor",
         "ext": ["excalidraw"]
+      },
+      {
+        "name": "Mermaid Diagram",
+        "role": "Editor",
+        "ext": ["mmd", "mermaid"]
       }
     ]
   },

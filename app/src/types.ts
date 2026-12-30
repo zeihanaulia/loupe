@@ -16,6 +16,8 @@ export interface Doc {
   path: string;
   /** Display name (file name without directory). */
   name: string;
+  /** Registered format id (`excalidraw` | `mermaid`); selects parser/editor. */
+  formatId: string;
   elements: SceneElements;
   appState: Partial<AppState>;
   files: SceneFiles;

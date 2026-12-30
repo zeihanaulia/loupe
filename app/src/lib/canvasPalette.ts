@@ -1,5 +1,6 @@
 import { paneRegistry } from "./paneRegistry";
 import { useDocuments } from "../store/documents";
+import { editableTabForDoc, useWorkspace } from "../store/workspace";
 
 /**
  * Loupe's canvas background palette (DESIGN-SYSTEM §6.6): seven light
@@ -46,6 +47,7 @@ export function setCanvasBackground(
   docId: string,
   color: string,
 ): void {
+  if (editableTabForDoc(useWorkspace.getState().tabs, docId) !== tabId) return;
   const viewId = `view_${tabId}`;
   paneRegistry.get(viewId)?.api.updateScene({
     appState: { viewBackgroundColor: color },

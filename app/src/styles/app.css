@@ -123,6 +123,67 @@ body {
   min-height: 0;
 }
 
+/* Shapes sidebar — DESIGN-SYSTEM §6.5.1 */
+.shapes-sidebar {
+  width: var(--shapes-sidebar-width);
+  flex: 0 0 var(--shapes-sidebar-width);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-secondary);
+  border-right: var(--border-hairline) solid var(--separator);
+  color: var(--label-primary);
+}
+.shapes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+}
+.shapes-header h2 { margin: 0; font-size: var(--type-title2); }
+.shapes-content { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-3); }
+.shapes-search { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--type-callout); }
+.shapes-search input {
+  width: 100%;
+  padding: var(--space-2);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-medium);
+  background: var(--bg-primary);
+  color: var(--label-primary);
+  font: inherit;
+}
+.shapes-content details { margin-top: var(--space-4); }
+.shapes-content summary { cursor: pointer; font-size: var(--type-body); font-weight: 600; }
+.shapes-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
+.shape-item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  border: var(--border-hairline) solid transparent;
+  border-radius: var(--radius-medium);
+  background: var(--bg-primary);
+  color: var(--label-primary);
+  font-size: var(--type-caption);
+  overflow-wrap: anywhere;
+}
+.shape-item img { width: var(--shapes-preview-size); height: var(--shapes-preview-size); }
+:root[data-theme="dark"] .shape-item:not(.shape-item-color) img { filter: invert(1); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .shape-item:not(.shape-item-color) img { filter: invert(1); }
+}
+.shape-item:hover:not(:disabled) { border-color: var(--accent); }
+.shape-item:disabled { opacity: 0.55; }
+.shape-item:focus-visible, .shapes-search input:focus-visible, .shapes-content summary:focus-visible { outline: var(--border-hairline) solid var(--accent); }
+.shapes-empty { font-size: var(--type-callout); color: var(--label-secondary); }
+.library-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; font-size: var(--type-body); }
+.library-row input { accent-color: var(--accent); }
+.library-meta { display: block; color: var(--label-secondary); font-size: var(--type-caption); margin-top: var(--space-1); overflow-wrap: anywhere; }
+.library-row input:focus-visible { outline: var(--border-hairline) solid var(--accent); }
+.shapes-footer { border-top: var(--border-hairline) solid var(--separator); padding: var(--space-2); }
+
 /* ---------------- Inspector (DESIGN-SYSTEM §6.6) ---------------- */
 
 .inspector {
@@ -446,6 +507,82 @@ body {
      Loupe shows the document's REAL colors instead (DESIGN-SYSTEM §6.7):
      !important so it wins over Excalidraw's .theme--dark definition. */
   --theme-filter: none !important;
+}
+
+/* ---------------- Mermaid source pane (§6.5.1, second engine) ------------ */
+
+.mermaid-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--bg-primary);
+}
+
+.mermaid-label {
+  font-size: var(--type-subheadline);
+  color: var(--label-secondary);
+}
+
+.mermaid-source {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  resize: none;
+  padding: var(--space-3);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-medium);
+  background: var(--bg-tertiary);
+  color: var(--label-primary);
+  font-family: var(--font-mono);
+  font-size: var(--type-code);
+  line-height: var(--type-code-line-height);
+}
+
+.mermaid-source:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.mermaid-source:read-only {
+  color: var(--label-secondary);
+}
+
+.mermaid-preview {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-3);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-medium);
+  background: var(--bg-tertiary);
+  color: var(--label-primary);
+  font-size: var(--type-body);
+}
+
+.mermaid-preview-chain, .mermaid-preview-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mermaid-preview-chain.direction-lr, .mermaid-preview-chain.direction-lr .mermaid-preview-step {
+  flex-direction: row;
+}
+.mermaid-preview-chain.direction-lr, .mermaid-preview-chain.direction-rl {
+  width: max-content;
+  min-width: 100%;
+}
+.mermaid-preview-chain.direction-rl, .mermaid-preview-chain.direction-rl .mermaid-preview-step {
+  flex-direction: row-reverse;
+}
+.mermaid-preview-chain.direction-bt, .mermaid-preview-chain.direction-bt .mermaid-preview-step {
+  flex-direction: column-reverse;
+}
+.mermaid-preview-node {
+  border: var(--border-hairline) solid var(--label-primary);
+  border-radius: var(--radius-small);
+  padding: var(--space-2) var(--space-3);
 }
 
 /* ---------------- Empty state (§6: bukan layar kosong) ---------------- */

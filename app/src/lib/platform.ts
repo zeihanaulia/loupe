@@ -215,7 +215,7 @@ export const tauriPlatform: LoupePlatform = {
   canonicalize: (path) => tauri<string>("canonical_path", { path }),
   async openFileDialog(opts) {
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const extensions = opts?.extensions ?? ["excalidraw"];
+    const extensions = opts?.extensions ?? ["excalidraw", "mmd", "mermaid"];
     const result = await open({
       multiple: true,
       filters: [{ name: "Files", extensions }],
@@ -227,7 +227,7 @@ export const tauriPlatform: LoupePlatform = {
     const { save } = await import("@tauri-apps/plugin-dialog");
     return save({
       defaultPath: suggestedName,
-      filters: [{ name: "Excalidraw", extensions: ["excalidraw"] }],
+      filters: [{ name: "Documents", extensions: ["excalidraw", "mmd", "mermaid"] }],
     });
   },
   async alert(message) {
@@ -278,15 +278,9 @@ export const tauriPlatform: LoupePlatform = {
     return un;
   },
   pendingFiles: () => tauri<string[]>("pending_files"),
-  async draftSave(key, contents) {
-    const { writeTextFile, BaseDirectory } = await import(
-      "@tauri-apps/plugin-fs"
-    );
-    await writeTextFile(`${key.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`, contents, {
-      baseDir: BaseDirectory.AppData,
-      create: true,
-    });
-  },
+  // Atomicity: drafts go through the Rust command (temp + fsync + rename),
+  // matching document saves, so a crash mid-write cannot truncate the draft.
+  draftSave: (key, contents) => tauri<void>("draft_save", { key, contents }),
   async draftLoad(key) {
     const { readTextFile, BaseDirectory } = await import(
       "@tauri-apps/plugin-fs"
@@ -300,16 +294,7 @@ export const tauriPlatform: LoupePlatform = {
       return null;
     }
   },
-  async draftDelete(key) {
-    const { remove, BaseDirectory } = await import("@tauri-apps/plugin-fs");
-    try {
-      await remove(`${key.replace(/[^a-zA-Z0-9._-]/g, "_")}.json`, {
-        baseDir: BaseDirectory.AppData,
-      });
-    } catch {
-      /* already gone */
-    }
-  },
+  draftDelete: (key) => tauri<void>("draft_delete", { key }),
 };
 
 export const platform: LoupePlatform = isTauri ? tauriPlatform : browserPlatform;
@@ -330,6 +315,7 @@ declare global {
       __setPending: (paths: string[]) => void;
       __queueOpenDialog: (paths: string[]) => void;
       __state: () => {
+        viewFiles: Record<string, { dataURL: string }>;
         docs: Array<{
           name: string;
           path: string;

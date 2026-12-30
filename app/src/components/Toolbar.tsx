@@ -21,9 +21,11 @@ import {
 } from "./icons";
 import { useInspector } from "../store/inspector";
 
-export function Toolbar() {
+export function Toolbar({ shapesVisible, onToggleShapes }: { shapesVisible: boolean; onToggleShapes: () => void }) {
   const docId = useActiveDocId();
   const hasDoc = docId !== null;
+  const formatId = useDocuments((s) => (docId ? s.docs[docId]?.formatId : undefined));
+  const isScene = formatId === "excalidraw";
   const groupCount = useWorkspace((s) => s.groups.length);
   const inspectorVisible = useInspector((s) => s.visible);
 
@@ -61,6 +63,7 @@ export function Toolbar() {
       <div className="toolbar-separator" />
 
       <div className="toolbar-group">
+        <button className="tool-button" aria-pressed={shapesVisible} onClick={onToggleShapes}>Shapes</button>
         <button
           className="tool-button"
           onClick={() => splitActive("horizontal")}
@@ -94,7 +97,7 @@ export function Toolbar() {
       <div className="toolbar-group">
         <button
           className="tool-button"
-          disabled={!hasDoc}
+          disabled={!isScene}
           onClick={() => void exportActive("png")}
           title="Export PNG"
         >
@@ -103,7 +106,7 @@ export function Toolbar() {
         </button>
         <button
           className="tool-button"
-          disabled={!hasDoc}
+          disabled={!isScene}
           onClick={() => void exportActive("svg")}
           title="Export SVG"
         >

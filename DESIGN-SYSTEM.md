@@ -1,6 +1,8 @@
 # Design System — Loupe (based on the Apple Human Interface Guidelines)
 
-> **Loupe** is a desktop app (macOS-first) for **opening and viewing `.excalidraw` files** (roadmap: draw.io too).
+> **Loupe** is a macOS-first visual thinking workspace. Its current editor is
+> Excalidraw; additional architecture and process engines are planned, not
+> yet implemented.
 > Primary source: [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/getting-started)
 > Target: **desktop app (macOS-first)** — platform-neutral tokens (spacing, radius, type hierarchy) are reusable for web/electron; rules marked **(macOS)** apply to the native shell only.
 >
@@ -195,7 +197,70 @@ Elevation only marks layers that are genuinely on top — never stack decorative
 - **Tabs:** Split Right and Split Down create a second view of the selected
   tab, then Close, Close Others, Close Editor Group and Reveal in Finder.
   Keep the menu flat; disable split actions at the editor-group limit.
+- Until concurrent editing is safe, the first surviving tab for a document is
+  editable; secondary views display “Read only” in their tab and follow the
+  document while retaining independent navigation.
 - **Canvas:** document actions (Save, Save As…, Export PNG/SVG…, Toggle Inspector), **Canvas Background: #color** (one click = next palette color, `lib/canvasPalette.ts`), **Reset Canvas Background** (back to `#ffffff`, disabled when already default), and **Appearance: …** — editing operations (copy/paste/delete) stay on Excalidraw's shortcuts; do not imitate Excalidraw's menu.
+
+### 6.5.1 Multi-engine governance (planned)
+
+- Loupe owns the common shell, document tabs, inspector, dialogs and
+  capability-based commands. Each engine must have documented guidelines for
+  toolbars, palettes, focus, keyboard interaction and error states before its
+  UI is accepted.
+- Preserve standard BPMN/DMN and other notation symbols. Adapt or contain
+  engine-provided chrome to approved Loupe patterns; do not silently replace
+  semantic notation with decorative icons.
+- New components and token mappings require an update here before code.
+  Review light, dark and increased-contrast modes, keyboard and VoiceOver,
+  reduced motion, mixed-pane screenshots and token enforcement. Document
+  approved third-party UI exceptions and limitations; do not claim conformance
+  solely from a screenshot.
+- Shapes live in a left sidebar, not in the document toolbar. The sidebar
+  defaults open, has a close control and toolbar toggle, a permanently labeled
+  search field, collapsible groups of preview buttons, and an SVG import
+  action. A More shapes button opens a Libraries view within the same sidebar;
+  labeled checkboxes enable bundled groups, with Back and Close controls.
+  Locally bundled technology groups disclose source, license and total SVG size
+  beneath the library name in secondary caption text.
+  Optional libraries display their pinned source, download size, license and
+  explicit Install button before any request. Installation status and failure
+  are text; installed items are available offline. Do not present a failed or
+  unverified download as installed. Multi-asset collections list their total
+  size and disclose each asset's pinned checksum before installation.
+  Technology-brand libraries must disclose that trademarks belong to their
+  owners and do not imply endorsement. Do not invert colored logo previews.
+  Choices persist locally, search only matches enabled groups, and an empty
+  state explains how to enable a library. This view does not download packs.
+  Its width uses `--shapes-sidebar-width` (240 pt, matching
+  the inspector); previews use `--shapes-preview-size` (40 pt). Use existing
+  semantic background, border, text, spacing and focus tokens. In dark mode
+  invert the monochrome preview only, never the SVG embedded in the document.
+  Click inserts at the active canvas center; dragging a preview to an editable
+  canvas centers the symbol at the drop point. Read-only views reject drops.
+  Buttons insert
+  into the active editable Excalidraw view and are disabled otherwise.
+  The always-available General group uses the same preview grid for editable
+  native rectangle, rounded rectangle, ellipse, diamond, line, arrow and text elements; search, click
+  and drag use the same interaction and read-only rules as other shapes.
+  Flowchart is a bundled optional group of unbranded SVG symbols; inserting
+  one embeds it as an image, not as an editable semantic flowchart element.
+  UML basics is also a bundled optional group of static SVG symbols, not a
+  UML modeling engine; inserted images do not have editable compartments.
+  Network devices is a bundled, unbranded library of static SVG images; it
+  follows the same library selection, search, insertion and embedding rules.
+  Empty search results are stated in text. Symbols are generic, not vendor
+  branding; imported SVGs must be validated, sanitized and embedded.
+- The Mermaid source editor (`.mmd`, second engine) is a single permanent
+  labeled monospace textarea using `type.code` + `--font-mono`, `bg.tertiary`
+  fill, `border.hairline` and `radius.medium`; it spans the pane with 12 pt
+  padding. Secondary views render it read-only. PNG/SVG export, canvas
+  background and SVG import are disabled for this engine because they are
+  Excalidraw capabilities. A Preview button toggles an offline, read-only
+  preview beneath the source, using existing semantic background, border,
+  spacing and text tokens. Clearly identify its limited syntax: linear
+  flowcharts with TD, TB, BT, LR or RL direction and plain node labels only. Unsupported
+  input shows a text explanation instead of a partial or misleading diagram.
 
 ### 6.6 Inspector
 

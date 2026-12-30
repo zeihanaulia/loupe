@@ -1,4 +1,4 @@
-import { useEffect, type DragEvent, type ReactNode } from "react";
+import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import {
   DndContext,
   PointerSensor,
@@ -8,10 +8,18 @@ import {
 } from "@dnd-kit/core";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Toolbar } from "./components/Toolbar";
+import { ShapesSidebar } from "./components/ShapesSidebar";
 import { StatusBar } from "./components/StatusBar";
 import { GroupView } from "./components/GroupView";
 import { ErrorBanner } from "./components/ErrorBanner";
 import { isTauri, platform } from "./lib/platform";
+import { isSupportedDocumentPath } from "./lib/documentFormats";
+import { offlineSymbols } from "./lib/offlineSymbols";
+import { lucideSample, useOptionalPacks } from "./store/optionalPacks";
+import { useDeviconCollection, useDeviconOperations } from "./store/deviconCollection";
+import { useLucideCollection } from "./store/lucideCollection";
+import { importSvgAsset, insertGeneralShape } from "./lib/actions";
+import { generalShapes } from "./lib/generalShapes";
 import {
   openPaths,
   runMenuAction,
@@ -44,6 +52,7 @@ let externalCheckRunning = false;
 let closeRequested = false;
 
 export default function App() {
+  const [shapesVisible, setShapesVisible] = useState(true);
   useEffect(() => installGestureZoom(), []);
   const groups = useWorkspace((s) => s.groups);
   const orientation = useWorkspace((s) => s.orientation);
@@ -107,9 +116,7 @@ export default function App() {
           unlistenDrop = await listen<{ paths: string[] }>(
             "tauri://drag-drop",
             (ev) => {
-              const paths = ev.payload?.paths?.filter((p: string) =>
-                p.toLowerCase().endsWith(".excalidraw"),
-              );
+              const paths = ev.payload?.paths?.filter(isSupportedDocumentPath);
               if (paths?.length) void openPaths(paths);
             },
           );
@@ -269,14 +276,13 @@ export default function App() {
 
   /* ---------- HTML5 file drop (browser mode / fallback) ---------- */
   const onDrop = (e: DragEvent) => {
-    const files = Array.from(e.dataTransfer.files ?? []);
-    const excalidraw = files.filter((f) => f.name.toLowerCase().endsWith(".excalidraw"));
-    if (!excalidraw.length) return;
+    const files = Array.from(e.dataTransfer.files ?? []).filter((f) => isSupportedDocumentPath(f.name));
+    if (!files.length) return;
     e.preventDefault();
     void (async () => {
-      for (const f of excalidraw) {
+      for (const f of files) {
         const text = await f.text();
-        useDocuments.getState().openJson(text, f.name);
+        useDocuments.getState().openText(text, f.name);
       }
     })();
   };
@@ -321,10 +327,35 @@ export default function App() {
   });
 
   return (
-    <div className="app" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
-      <Toolbar />
+    <div className="app" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}
+      onDragOverCapture={(e) => {
+        if (e.dataTransfer.types.includes("application/x-loupe-shape")) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+      onDropCapture={(e) => {
+        if (!e.dataTransfer.types.includes("application/x-loupe-shape")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const id = e.dataTransfer.getData("application/x-loupe-shape");
+        const general = generalShapes.find((item) => item.id === id);
+        const builtIn = offlineSymbols.find((item) => item.id === id);
+        const packSvg = id === lucideSample.symbolId ? useOptionalPacks.getState().svg : null;
+        const symbol = builtIn ?? (packSvg ? { svg: packSvg } : undefined) ??
+          useLucideCollection.getState().symbols.find((item) => item.id === id) ??
+          useDeviconCollection.getState().symbols.find((item) => item.id === id) ??
+          useDeviconOperations.getState().symbols.find((item) => item.id === id);
+        const pane = (e.target as HTMLElement).closest<HTMLElement>(".pane.active");
+        if (!pane?.dataset.tab || pane.dataset.readonly !== "false") return;
+        const drop = { tabId: pane.dataset.tab, clientX: e.clientX, clientY: e.clientY };
+        if (general) insertGeneralShape(general.type, drop);
+        else if (symbol) void importSvgAsset(symbol.svg, drop);
+      }}>
+      <Toolbar shapesVisible={shapesVisible} onToggleShapes={() => setShapesVisible((visible) => !visible)} />
       {error && <ErrorBanner message={error} />}
       <div className="workspace">
+        {shapesVisible && <ShapesSidebar onClose={() => setShapesVisible(false)} />}
         <div className="workspace-main">
           <DndContext sensors={sensors} onDragEnd={onDragEnd}>
             {groups.length === 1 ? (

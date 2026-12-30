@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useDocuments } from "../store/documents";
-import { useWorkspace } from "../store/workspace";
+import { editableTabForDoc, useWorkspace } from "../store/workspace";
 import { useInspector } from "../store/inspector";
 import { CANVAS_COLORS, setCanvasBackground } from "../lib/canvasPalette";
 import { topicMeta } from "../mindmap/types";
@@ -19,6 +19,7 @@ export function Inspector() {
   const tabs = useWorkspace((s) => s.tabs);
   const activeTabId = group?.activeTabId ?? null;
   const docId = activeTabId ? tabs[activeTabId]?.docId : null;
+  const readOnly = !!docId && editableTabForDoc(tabs, docId) !== activeTabId;
   const doc = useDocuments((s) => (docId ? s.docs[docId] : undefined));
   const selection = useInspector((s) =>
     activeTabId ? s.selections[activeTabId] : undefined,
@@ -97,7 +98,7 @@ export function Inspector() {
         )}
       </section>
 
-      {doc && activeTabId && (
+      {doc && activeTabId && doc.formatId === "excalidraw" && (
         <section className="inspector-section">
           <div className="inspector-section-title">Canvas background</div>
           <div className="canvas-bg-row" role="radiogroup" aria-label="Canvas background">
@@ -112,6 +113,7 @@ export function Inspector() {
                   aria-checked={active}
                   aria-label={`Canvas background ${c}`}
                   title={c}
+                  disabled={readOnly}
                   className={`canvas-bg-swatch${active ? " active" : ""}`}
                   style={{ background: c }}
                   onClick={() => setCanvasBackground(activeTabId, doc.id, c)}

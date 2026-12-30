@@ -9,6 +9,7 @@ import { registerPane, unregisterPane } from "../lib/paneRegistry";
 import { saveActive, saveAsActive, exportActive } from "../lib/actions";
 import { platform } from "../lib/platform";
 import { useDocuments } from "../store/documents";
+import { editableTabForDoc, useWorkspace } from "../store/workspace";
 import { askText } from "../store/promptStore";
 import {
   addChild,
@@ -90,25 +91,24 @@ interface PaneProps {
 export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
   const viewId = useRef(`view_${tabId}`).current;
   const doc = useDocuments((s) => s.docs[docId]);
+  const editable = useWorkspace((s) => editableTabForDoc(s.tabs, docId) === tabId);
   const applyChange = useDocuments((s) => s.applyChange);
   const apiRef = useRef<ExcalidrawImperativeAPI | null>(null);
   const [resync, setResync] = useState(0);
   const theme = useAppearance((s) => s.effective);
   const appearance = useAppearance();
 
-  // Register this pane so the Inspector can drive it (updateScene).
-  useEffect(() => {
-    if (!apiRef.current) return;
-    registerPane(viewId, apiRef.current);
-    return () => unregisterPane(viewId);
-  }, [viewId]);
+  // Registration happens in the excalidrawAPI callback (the API arrives
+  // asynchronously). Cleanup must be unconditional: without it every closed
+  // tab leaks its registry entry — and the Excalidraw API it holds.
+  useEffect(() => () => unregisterPane(viewId), [viewId]);
 
   // Keyboard-first mind map editing (DESIGN-SYSTEM §6.8): Tab = child,
   // Enter = sibling, Delete = branch — captured on document so they beat
   // Excalidraw's container-level handlers, but only while a topic is
   // selected and no text field is being edited.
   useEffect(() => {
-    if (!active) return;
+    if (!active || !editable) return;
     const onKey = (ev: KeyboardEvent) => {
       const api = apiRef.current;
       if (!api) return;
@@ -129,7 +129,7 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [active]);
+  }, [active, editable]);
 
   // Synchronize this view when another view (or a reload) changed the doc.
   useEffect(() => {
@@ -188,6 +188,7 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
       {
         id: "canvas-bg-next",
         label: `Canvas Background: ${doc.appState.viewBackgroundColor ?? DEFAULT_CANVAS_COLOR}`,
+        disabled: !editable,
         onClick: () =>
           setCanvasBackground(tabId, docId, nextBackgroundColor(doc.appState.viewBackgroundColor)),
       },
@@ -195,6 +196,7 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
         id: "canvas-bg-reset",
         label: "Reset Canvas Background",
         disabled:
+          !editable ||
           (doc.appState.viewBackgroundColor ?? DEFAULT_CANVAS_COLOR).toLowerCase() ===
           DEFAULT_CANVAS_COLOR,
         onClick: () => setCanvasBackground(tabId, docId, DEFAULT_CANVAS_COLOR),
@@ -207,7 +209,7 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
       },
     ];
 
-    if (api) {
+    if (api && editable) {
       const elements = api.getSceneElements();
       const tid = currentTopicId(api);
       const topicEl = tid
@@ -351,9 +353,11 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
     <div
       className={`pane${visible ? " active" : ""}`}
       data-tab={tabId}
+      data-readonly={!editable}
       onContextMenuCapture={(e) => openCanvasMenu(e)}
     >
       <Excalidraw
+        viewModeEnabled={!editable}
         key={`${tabId}_${resync}`}
         excalidrawAPI={(api) => {
           apiRef.current = api;
@@ -368,23 +372,22 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
           files: doc.files,
         }}
         onChange={(elements, appState, files) => {
-          applyChange(docId, {
-            viewId,
-            elements,
-            // Forward exactly the fields Excalidraw's serializeAsJSON
-            // persists (viewBackgroundColor, gridSize, gridStep,
-            // gridModeEnabled) so a freshly opened doc never flips dirty.
-            appState: {
-              viewBackgroundColor: appState.viewBackgroundColor,
-              gridSize: appState.gridSize,
-              gridStep: appState.gridStep,
-              gridModeEnabled: appState.gridModeEnabled,
-            },
-            files,
-          });
+          if (editable) {
+            applyChange(docId, {
+              viewId,
+              elements,
+              appState: {
+                viewBackgroundColor: appState.viewBackgroundColor,
+                gridSize: appState.gridSize,
+                gridStep: appState.gridStep,
+                gridModeEnabled: appState.gridModeEnabled,
+              },
+              files,
+            });
+          }
           reportPaneSelection(tabId, appState);
           const api = apiRef.current;
-          if (api) {
+          if (api && editable) {
             syncMindContext(api); // active topic follows real user selections
             scheduleMindmapTick(api);
           }
@@ -415,7 +418,7 @@ export function EditorPane({ tabId, docId, visible, active }: PaneProps) {
           </MainMenu.Item>
         </MainMenu>
       </Excalidraw>
-      <MindMapControls docId={docId} active={active} apiRef={apiRef} />
+      <MindMapControls docId={docId} active={active && editable} apiRef={apiRef} />
     </div>
   );
 }

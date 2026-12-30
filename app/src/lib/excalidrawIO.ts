@@ -35,6 +35,7 @@ export function loadScene(contents: string): LoadedScene {
   }
   const data = raw as {
     type?: unknown;
+    version?: unknown;
     elements?: unknown;
     appState?: unknown;
     files?: unknown;
@@ -46,6 +47,12 @@ export function loadScene(contents: string): LoadedScene {
     (data.type !== undefined && data.type !== "excalidraw")
   ) {
     throw new SceneParseError("File is not an Excalidraw document.");
+  }
+  // Compatibility policy: unversioned documents and versions 1–2 are accepted.
+  // Never open a future or malformed version as editable: saving it could
+  // silently rewrite fields this version of Loupe does not understand.
+  if (data.version !== undefined && data.version !== 1 && data.version !== 2) {
+    throw new SceneParseError("Unsupported Excalidraw document version.");
   }
 
   let restored;

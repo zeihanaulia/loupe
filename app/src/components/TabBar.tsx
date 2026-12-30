@@ -1,7 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useWorkspace } from "../store/workspace";
+import { editableTabForDoc, useWorkspace } from "../store/workspace";
 import { useDocuments } from "../store/documents";
 import { closeTabById, closeOtherTabs, revealInFinder } from "../lib/actions";
 import { useContextMenu } from "../store/contextMenu";
@@ -15,6 +15,7 @@ interface TabProps {
 
 function Tab({ tabId, active, groupId }: TabProps) {
   const tab = useWorkspace((s) => s.tabs[tabId]);
+  const readOnly = useWorkspace((s) => tab ? editableTabForDoc(s.tabs, tab.docId) !== tabId : false);
   const doc = useDocuments((s) => (tab ? s.docs[tab.docId] : undefined));
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: tabId });
@@ -90,6 +91,7 @@ function Tab({ tabId, active, groupId }: TabProps) {
       {...listeners}
     >
       <span className="tab-label">{doc.name}</span>
+      {readOnly && <span aria-label="Read-only view"> (Read only)</span>}
       {doc.dirty && <span className="tab-dirty" title="Unsaved changes" />}
       <button
         className="tab-close"

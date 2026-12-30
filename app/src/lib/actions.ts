@@ -2,13 +2,18 @@
  * Central application actions — shared by toolbar, keyboard shortcuts,
  * native menu events, and drag-and-drop.
  */
-import { exportToBlob, exportToSvg } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, convertToExcalidrawElements, exportToBlob, exportToSvg, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import { platform } from "../lib/platform";
 import { useDocuments } from "../store/documents";
-import { useWorkspace } from "../store/workspace";
+import { editableTabForDoc, useWorkspace } from "../store/workspace";
+import { paneRegistry } from "./paneRegistry";
+import { sanitizeAssetSvg } from "./assetSvg";
+import type { DataURL } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawLinearElement, FileId } from "@excalidraw/excalidraw/element/types";
 import { useInspector as useInspectorStore } from "../store/inspector";
 import { useAppearance, type AppearanceMode } from "../store/appearance";
 import type { SplitOrientation } from "../types";
+import type { GeneralShapeType } from "./generalShapes";
 
 function activeDocId(): string | null {
   const ws = useWorkspace.getState();
@@ -47,6 +52,94 @@ export async function saveAsActive(): Promise<void> {
   if (path) await useDocuments.getState().saveAs(id, path);
 }
 
+/** Insert an editable native shape into an editable Excalidraw view. */
+export function insertGeneralShape(type: GeneralShapeType, drop?: { tabId: string; clientX: number; clientY: number }): void {
+  const ws = useWorkspace.getState();
+  const tabId = drop?.tabId ?? ws.groups.find((group) => group.id === ws.activeGroupId)?.activeTabId;
+  const docId = tabId ? ws.tabs[tabId]?.docId : undefined;
+  if (!tabId || !docId || editableTabForDoc(ws.tabs, docId) !== tabId ||
+      !ws.groups.some((group) => group.activeTabId === tabId) ||
+      useDocuments.getState().docs[docId]?.formatId !== "excalidraw") return;
+  const api = paneRegistry.get(`view_${tabId}`)?.api;
+  const pane = Array.from(document.querySelectorAll<HTMLElement>(".pane")).find((item) => item.dataset.tab === tabId);
+  if (!api || !pane) return;
+  const state = api.getAppState();
+  const rect = pane.getBoundingClientRect();
+  const position = drop ? viewportCoordsToSceneCoords(drop, state) :
+    { x: rect.width / (2 * state.zoom.value) - state.scrollX, y: rect.height / (2 * state.zoom.value) - state.scrollY };
+  const linear = type === "line" || type === "arrow";
+  const [element] = convertToExcalidrawElements([type === "text"
+    ? { type: "text", text: "Text", x: position.x, y: position.y }
+    : type === "rounded-rectangle"
+    ? { type: "rectangle", x: position.x - 60, y: position.y - 40, width: 120, height: 80, roundness: { type: 3 } }
+    : linear
+    ? { type, x: position.x - 60, y: position.y, width: 120, height: 0,
+        points: [[0, 0], [120, 0]] as unknown as ExcalidrawLinearElement["points"],
+        endArrowhead: type === "arrow" ? "arrow" : null }
+    : { type, x: position.x - 60, y: position.y - 40, width: 120, height: 80 }]);
+  const centered = type === "text" ? { ...element, x: position.x - element.width / 2, y: position.y - element.height / 2 } : element;
+  api.updateScene({ elements: [...api.getSceneElements(), centered], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+}
+
+/** Import a local SVG as a self-contained Excalidraw image. */
+export async function importSvgAsset(source?: string, drop?: { tabId: string; clientX: number; clientY: number }): Promise<void> {
+  const ws = useWorkspace.getState();
+  const group = ws.groups.find((g) => g.id === ws.activeGroupId);
+  const tabId = drop?.tabId ?? group?.activeTabId;
+  const docId = tabId ? ws.tabs[tabId]?.docId : undefined;
+  if (!tabId || !docId || editableTabForDoc(ws.tabs, docId) !== tabId) return;
+  if (drop && !ws.groups.some((g) => g.activeTabId === tabId)) return;
+  // Assets are an Excalidraw capability; give visible feedback instead of a
+  // silent no-op (e.g. the always-enabled File ▸ Import SVG menu on Mermaid).
+  if (useDocuments.getState().docs[docId]?.formatId !== "excalidraw") {
+    useDocuments.setState({ error: "SVG import is only available for Excalidraw documents." });
+    return;
+  }
+  try {
+    if (source === undefined) {
+      const paths = await platform.openFileDialog({ extensions: ["svg"] });
+      if (!paths?.length) return;
+      const info = await platform.fileInfo(paths[0]);
+      if (!info || info.size > 1_000_000) throw new Error("SVG is missing or exceeds the size limit.");
+      source = await platform.readText(paths[0]);
+    }
+    const clean = sanitizeAssetSvg(source);
+    const current = useWorkspace.getState();
+    if (current.tabs[tabId]?.docId !== docId || editableTabForDoc(current.tabs, docId) !== tabId ||
+        (drop && !current.groups.some((g) => g.activeTabId === tabId)) ||
+        useDocuments.getState().docs[docId]?.formatId !== "excalidraw") {
+      throw new Error("The editable view changed during import.");
+    }
+    const api = paneRegistry.get(`view_${tabId}`)?.api;
+    const pane = Array.from(document.querySelectorAll<HTMLElement>(".pane")).find((p) => p.dataset.tab === tabId);
+    if (!api || !pane) throw new Error("The editor is no longer available.");
+    const state = api.getAppState();
+    const rect = pane.getBoundingClientRect();
+    const size = 120;
+    const position = drop
+      ? viewportCoordsToSceneCoords(drop, state)
+      : { x: rect.width / (2 * state.zoom.value) - state.scrollX, y: rect.height / (2 * state.zoom.value) - state.scrollY };
+    const id = crypto.randomUUID().replaceAll("-", "") as FileId;
+    const bytes = new TextEncoder().encode(clean);
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    const dataURL = `data:image/svg+xml;base64,${btoa(binary)}` as DataURL;
+    const [element] = convertToExcalidrawElements([{
+      type: "image",
+      fileId: id,
+      x: position.x - size / 2,
+      y: position.y - size / 2,
+      width: size,
+      height: size,
+      status: "saved",
+    }]);
+    api.addFiles([{ id, mimeType: "image/svg+xml", dataURL, created: Date.now() }]);
+    api.updateScene({ elements: [...api.getSceneElements(), element], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+  } catch (err) {
+    useDocuments.setState({ error: `SVG import failed: ${String(err)}` });
+  }
+}
+
 export async function closeActiveTab(): Promise<void> {
   const ws = useWorkspace.getState();
   const g = ws.groups.find((x) => x.id === ws.activeGroupId) ?? ws.groups[0];
@@ -79,6 +172,7 @@ export async function closeTabById(tabId: string): Promise<void> {
   const ws = useWorkspace.getState();
   const tab = ws.tabs[tabId];
   if (!tab) return;
+  useDocuments.getState().flush(tab.docId);
   const otherViews = Object.values(ws.tabs).some(
     (t) => t.docId === tab.docId && t.id !== tabId,
   );
@@ -105,6 +199,10 @@ export function nextTab(delta: number): void {
 export async function exportActive(fmt: "png" | "svg"): Promise<void> {
   const doc = activeDoc();
   if (!doc) return;
+  if (doc.formatId !== "excalidraw") {
+    useDocuments.setState({ error: "PNG/SVG export is only available for Excalidraw documents." });
+    return;
+  }
   const baseName = doc.name.replace(/\.excalidraw$/i, "");
   try {
     if (fmt === "png") {
@@ -154,6 +252,9 @@ export function runMenuAction(id: string): void {
       break;
     case "save-as":
       void saveAsActive();
+      break;
+    case "import-svg-asset":
+      void importSvgAsset();
       break;
     case "close-tab":
       void closeActiveTab();
