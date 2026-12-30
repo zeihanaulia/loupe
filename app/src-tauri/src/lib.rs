@@ -58,12 +58,12 @@ fn read_text(path: String) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|e| format!("Cannot read {path}: {e}"))
 }
 
-/// Crash-recovery drafts must survive a crash DURING their own write, so they
-/// go through the same temp+fsync+rename path as documents. `key` is the
-/// frontend's draft key; the flattened file name matches plugin-fs reads.
-fn draft_file_name(key: &str) -> String {
-    let flattened: String = key
-        .chars()
+/// Legacy (v1) character flattening: every character outside `[A-Za-z0-9._-]`
+/// becomes `_`. Two different paths can flatten to the same string
+/// (`/docs/a b.excalidraw` and `/docs/a_b.excalidraw`), so this name alone is
+/// NOT a safe draft identity — see `draft_file_name`.
+fn draft_flatten(key: &str) -> String {
+    key.chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
                 c
@@ -71,12 +71,91 @@ fn draft_file_name(key: &str) -> String {
                 '_'
             }
         })
-        .collect();
-    format!("{flattened}.json")
+        .collect()
+}
+
+/// FNV-1a 64-bit over the UTF-8 bytes of the full key. Non-cryptographic but
+/// collision-free for the handful of drafts a workspace holds; fixed vectors
+/// are asserted here AND in `app/src/lib/platform.test.ts` so the frontend's
+/// `sameDraftKey` mirror cannot drift from the native file names.
+fn draft_key_hash(key: &str) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in key.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{hash:016x}")
+}
+
+/// Crash-recovery drafts must survive a crash DURING their own write, so they
+/// go through the same temp+fsync+rename path as documents. `key` is the
+/// frontend's document path.
+///
+/// v2 names embed a hash of the full key so distinct paths can never share one
+/// draft file. The un-hashed v1 name is the legacy format: it is read once,
+/// copied to the v2 name, and removed ONLY after the copy reads back
+/// byte-identical (see `load_draft`).
+fn draft_file_name(key: &str) -> String {
+    format!("{}.{}.json", draft_flatten(key), draft_key_hash(key))
+}
+
+fn legacy_draft_file_name(key: &str) -> String {
+    format!("{}.json", draft_flatten(key))
 }
 
 fn write_draft(base: &std::path::Path, key: &str, contents: &str) -> Result<(), String> {
     write_atomic(&base.join(draft_file_name(key)), contents.as_bytes())
+}
+
+/// Load a draft, migrating a legacy un-hashed file on first read.
+///
+/// Invariants:
+/// - The legacy bytes are removed ONLY after the v2 file was written and read
+///   back byte-identical — never on a guess.
+/// - A failed migration still returns the legacy content (no recovery data is
+///   lost) and leaves the legacy file in place for a later attempt.
+/// - Any unreadable state maps to `None` so a draft problem can never make the
+///   real document unopenable (the frontend still guards against drafts that
+///   parse as text but not as a scene).
+fn load_draft(base: &std::path::Path, key: &str) -> Option<String> {
+    let new_path = base.join(draft_file_name(key));
+    if let Ok(contents) = std::fs::read_to_string(&new_path) {
+        return Some(contents);
+    }
+    // v2 name missing or unreadable: consult the legacy name for migration.
+    let legacy_path = base.join(legacy_draft_file_name(key));
+    let legacy = std::fs::read(&legacy_path).ok()?;
+    let content = String::from_utf8(legacy.clone()).ok()?;
+    if write_atomic(&new_path, &legacy).is_ok()
+        && std::fs::read(&new_path)
+            .map(|read_back| read_back == legacy)
+            .unwrap_or(false)
+    {
+        // Verified migration: the bytes now exist under the collision-free
+        // key, so the ambiguous legacy name can no longer resurrect stale
+        // content after a later clean save.
+        let _ = std::fs::remove_file(&legacy_path);
+    }
+    Some(content)
+}
+
+fn remove_draft_file(path: &std::path::Path) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("Cannot delete draft: {e}")),
+    }
+}
+
+/// Delete both generations of a document's draft. Callers only reach this when
+/// recovery is known to be unnecessary for that key (document saved clean, the
+/// draft matched disk, the user consented to dropping a damaged draft, or the
+/// document was renamed away), so removing the legacy name here cannot destroy
+/// the only copy of unsaved work for THIS key. Legacy is removed first: if
+/// that fails, the fresh v2 file still exists and wins on the next load.
+fn delete_draft(base: &std::path::Path, key: &str) -> Result<(), String> {
+    remove_draft_file(&base.join(legacy_draft_file_name(key)))?;
+    remove_draft_file(&base.join(draft_file_name(key)))
 }
 
 #[tauri::command]
@@ -89,16 +168,19 @@ fn draft_save(app: AppHandle, key: String, contents: String) -> Result<(), Strin
 }
 
 #[tauri::command]
+fn draft_load(app: AppHandle, key: String) -> Option<String> {
+    // Never errors: an unreadable draft must not block opening the real file.
+    let dir = app.path().app_data_dir().ok()?;
+    load_draft(&dir, &key)
+}
+
+#[tauri::command]
 fn draft_delete(app: AppHandle, key: String) -> Result<(), String> {
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|e| format!("Cannot resolve app data dir: {e}"))?;
-    match std::fs::remove_file(dir.join(draft_file_name(&key))) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(format!("Cannot delete draft: {e}")),
-    }
+    delete_draft(&dir, &key)
 }
 
 /// True rename for the document title: move on disk, never overwrite an
@@ -553,6 +635,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             read_text,
             draft_save,
+            draft_load,
             draft_delete,
             rename_file,
             save_text_atomic,
@@ -722,14 +805,31 @@ mod tests {
     }
 
     #[test]
-    fn draft_writes_are_atomic_and_key_flattening_matches_the_frontend() {
+    fn draft_file_names_are_collision_free_and_writes_stay_atomic() {
         let dir = scratch("drafts");
+        // Fixed vector — mirrored in app/src/lib/platform.test.ts.
         assert_eq!(
             draft_file_name("/docs/a.excalidraw"),
+            "_docs_a.excalidraw.b0ec8b672d0cc7d5.json"
+        );
+        assert_eq!(
+            legacy_draft_file_name("/docs/a.excalidraw"),
             "_docs_a.excalidraw.json"
         );
+        // Two paths sharing the legacy flattened name get distinct v2 files.
+        assert_ne!(
+            draft_file_name("/docs/a b.excalidraw"),
+            draft_file_name("/docs/a_b.excalidraw")
+        );
+        assert_eq!(
+            draft_key_hash("/docs/a b.excalidraw"),
+            "d0c7de67e21b7243",
+            "fixed hash vector mirrored by the frontend"
+        );
+        assert_eq!(draft_key_hash("/docs/a_b.excalidraw"), "0597afc87725a6a2");
+
         write_draft(&dir, "/docs/a.excalidraw", "{\"v\":2}").unwrap();
-        let written = dir.join("_docs_a.excalidraw.json");
+        let written = dir.join("_docs_a.excalidraw.b0ec8b672d0cc7d5.json");
         assert_eq!(std::fs::read_to_string(&written).unwrap(), "{\"v\":2}");
         let entries: Vec<_> = std::fs::read_dir(&dir)
             .unwrap()
@@ -744,6 +844,66 @@ mod tests {
         write_draft(&dir, "/docs/a.excalidraw", "{\"v\":3}").unwrap();
         assert_eq!(std::fs::read_to_string(&written).unwrap(), "{\"v\":3}");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn legacy_draft_migrates_once_and_is_isolated_per_exact_key() {
+        let dir = scratch("legacy-migrate");
+        let key = "/docs/a b.excalidraw";
+        std::fs::write(dir.join(legacy_draft_file_name(key)), "{\"v\":1}").unwrap();
+
+        // First read returns the legacy content AND migrates it.
+        assert_eq!(load_draft(&dir, key).as_deref(), Some("{\"v\":1}"));
+        let migrated = dir.join(draft_file_name(key));
+        assert_eq!(std::fs::read_to_string(&migrated).unwrap(), "{\"v\":1}");
+        assert!(
+            !dir.join(legacy_draft_file_name(key)).exists(),
+            "verified migration removes the ambiguous legacy name"
+        );
+
+        // The migrated content is visible only under the exact hashed key;
+        // the path that used to collide reads nothing.
+        assert_eq!(load_draft(&dir, "/docs/a_b.excalidraw"), None);
+
+        // Subsequent reads come from the v2 file directly.
+        std::fs::write(&migrated, "{\"v\":2}").unwrap();
+        assert_eq!(load_draft(&dir, key).as_deref(), Some("{\"v\":2}"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn failed_legacy_migration_keeps_the_legacy_bytes_and_returns_content() {
+        let dir = scratch("legacy-fail");
+        let key = "/docs/a b.excalidraw";
+        std::fs::write(dir.join(legacy_draft_file_name(key)), "{\"v\":1}").unwrap();
+        // Occupy the v2 destination so the atomic write cannot succeed.
+        std::fs::create_dir(dir.join(draft_file_name(key))).unwrap();
+
+        assert_eq!(
+            load_draft(&dir, key).as_deref(),
+            Some("{\"v\":1}"),
+            "a failed migration must not hide the recovery content"
+        );
+        assert!(
+            dir.join(legacy_draft_file_name(key)).exists(),
+            "legacy bytes are never deleted without a verified copy"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn delete_draft_removes_both_generations_and_tolerates_missing_files() {
+        let dir = scratch("legacy-delete");
+        let key = "/docs/a b.excalidraw";
+        std::fs::write(dir.join(legacy_draft_file_name(key)), "{\"v\":1}").unwrap();
+        write_draft(&dir, key, "{\"v\":2}").unwrap();
+
+        delete_draft(&dir, key).unwrap();
+        assert!(!dir.join(legacy_draft_file_name(key)).exists());
+        assert!(!dir.join(draft_file_name(key)).exists());
+        // Missing files are not an error (save/close flows call this blindly).
+        delete_draft(&dir, key).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 

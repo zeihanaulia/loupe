@@ -29,9 +29,13 @@ beforeEach(() => {
 });
 
 describe("Phase 0 document integrity in the browser fake filesystem", () => {
-  it("matches native draft key flattening for non-BMP Unicode", () => {
-    expect(tauriPlatform.sameDraftKey("/docs/😀.mmd", "/docs/_.mmd")).toBe(true);
+  it("uses collision-resistant native draft keys instead of legacy aliases", () => {
+    // Identity requires the full-key hash, not just the flattened name: the
+    // legacy aliases that used to share one draft file are now distinct.
+    expect(tauriPlatform.sameDraftKey("/docs/😀.mmd", "/docs/_.mmd")).toBe(false);
     expect(tauriPlatform.sameDraftKey("/docs/😀.mmd", "/docs/__.mmd")).toBe(false);
+    expect(tauriPlatform.sameDraftKey("/docs/😀.mmd", "/docs/😀.mmd")).toBe(true);
+    expect(tauriPlatform.sameDraftKey("/docs/a b.mmd", "/docs/a_b.mmd")).toBe(false);
   });
 
   it("preserves edits made while rename is in flight", async () => {
