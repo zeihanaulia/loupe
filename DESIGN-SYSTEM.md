@@ -288,7 +288,9 @@ bottom-right zoom controls · bottom status bar.
   Choices persist locally, search only matches enabled groups, and an empty
   state explains how to enable a library. This view does not download packs.
   Its width uses `--shapes-sidebar-width` (240 pt, matching
-  the inspector); previews use `--shapes-preview-size` (40 pt). Use existing
+  the inspector). The palette uses compact icon-only buttons in a responsive
+  grid of up to five columns; each retains its accessible name and tooltip.
+  Previews use `--shapes-preview-size` (24 pt). Use existing
   semantic background, border, text, spacing and focus tokens. In dark mode
   invert the monochrome preview only, never the SVG embedded in the document.
   Click inserts at the active canvas center; dragging a preview to an editable

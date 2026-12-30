@@ -250,7 +250,7 @@ body {
 }
 .shapes-content details { margin-top: var(--space-4); }
 .shapes-content summary { cursor: pointer; font-size: var(--type-body); font-weight: 600; }
-.shapes-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
+.shapes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--shapes-preview-size) + 3 * var(--space-1))), 1fr)); gap: var(--space-1); margin-top: var(--space-3); }
 .shape-item {
   min-width: 0;
   user-select: none;

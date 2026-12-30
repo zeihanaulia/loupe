@@ -258,7 +258,6 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
                     if (!suppressClick.current) insertSymbol(symbol);
                   }}>
                   <img src={`data:image/svg+xml,${encodeURIComponent(symbol.svg)}`} alt="" draggable={false} />
-                  <span>{symbol.name}</span>
                 </button>
               ))}
             </div>
