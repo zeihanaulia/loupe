@@ -1,15 +1,14 @@
 # UI/UX parity — diagrams.net-style editor shell (2026-12-30)
 
-**Status:** implementation complete on `feat/ui-parity-shell`, **pending human
-visual + native acceptance**. Merge gate = owner approval (per review
-directive); automated tests alone are not approval.
+**Status:** implementation is in progress on `feat/ui-parity-shell`;
+visual differences and reported connector behavior remain under review.
+Merge requires owner visual and native approval; automated tests alone are
+not approval.
 
-**Reference blocker:** the authoritative diagrams.net screenshot could not be
-accessed in this session (not attached readably, not in the repo, workspace
-searched, `~/Downloads`/`~/Desktop` sandbox-blocked). Place it at
-`docs/ui-parity/reference/diagrams-net-editor.webp` to lift the blocker and
-re-validate `docs/ui-parity/comparison.md` §3 against it. **No claim of
-reference-based visual parity is made meanwhile.**
+**References:** six screenshots supplied by the owner are stored locally
+under `docs/ui-parity/reference/` and intentionally excluded from Git. The
+reference-based assessment is in `docs/ui-parity/comparison.md`; it records
+material differences rather than claiming complete parity.
 
 **Native verification:** NOT RUN as an interactive session — per
 `docs/phase-0-native-isolation-design.md` (no safe isolated harness). A
@@ -27,18 +26,8 @@ results.
 
 ## Component parity matrix
 
-| Area | diagrams.net reference | Loupe now | Parity |
-| --- | --- | --- | --- |
-| Top app bar | slim bar: menu, filename, view toggles, search, inspector toggle, overflow | 44 px bar: Shapes toggle, Open, Save, Search, **editable filename**, spacer, Inspector toggle, overflow ⋯ (Save As, PNG/SVG, Split/Stack/Merge) | ✅ |
-| Floating tool toolbar | top-center tools | Excalidraw built-in top-center dock (selection/hand/shapes/connector/text/draw) with active state, tooltips, shortcuts, cursors | ✅ (built-in; not duplicated) |
-| Left shapes sidebar | search, categories, compact previews, drag/click insert | existing sidebar (search, collapsible groups, drag+click insert, import) | ✅ |
-| Libraries manager | back, heading, close, scroll list, thumbnails, name, toggle, enable/disable | existing Libraries view (back/heading/close, bundled + installed packs with integrity states) | ✅ |
-| Right inspector | context tabs (Diagram/Style/Text) | contextual sections: **Page** (grid toggle+size, background) / **Style** (fill, stroke, width, opacity, line style, arrowheads, W/H) with functional edits | ✅ sections, ⚠ tabs not replicated (single scroll panel) |
-| Canvas | dot grid, page boundary, snap, guides | Excalidraw: grid (toggle+size from Inspector), snapping, alignment guides, multi-select, context menus | ✅ grid on demand; ⚠ page boundary/view unsupported (gap) |
-| Page navigation | bottom-left page tab + add/duplicate | **not rendered** — no engine supports pages | ❌ explicit gap (no fake UI) |
-| Zoom controls | bottom-right − % + / fit | Loupe zoom control bottom-right: − / live % (click resets 100) / + / fit; syncs with trackpad & keyboard | ✅ |
-| Undo/redo | header buttons | Excalidraw footer islands + ⌘Z/⌘⇧Z (imperative API exposes none) | ⚠ position gap, functional |
-| Density/typography | compact dark | token-based compaction (44 px bar, 260 px inspector, 30 px icon targets), light+dark | ✅ |
+See the reference-based matrix in `docs/ui-parity/comparison.md` §3. Browser
+test success verifies behavior in Chromium, not visual parity or WKWebView.
 
 ## Interaction test results (this branch)
 
@@ -90,15 +79,20 @@ Implemented as a **true rename**, not Save As (`actions.ts renameActiveDoc` +
 
 - The file **moves**: source is gone afterwards (no duplicate), content and
   dirty state untouched, extension preserved; same-directory only.
-- **Collision**: an existing destination (on disk or open in another tab) is
-  refused with a visible error banner; both files verified intact in tests.
+- **Collision**: macOS uses an atomic no-replacement rename, including dangling
+  symlinks; cross-directory and cross-extension paths are rejected.
 - **Failed filesystem ops**: error surfaced, title input reverts, no state change.
-- **Drafts**: old-path draft deleted; if the document is dirty, the draft is
-  re-keyed to the new path (crash recovery keeps working).
+- **Drafts**: writes are ordered per document. A dirty draft is saved under
+  the new key before the old key is removed; a failed transfer retains the
+  old draft and shows a warning. Native flattened keys can alias; this case
+  avoids deleting the new draft. Flattened keys can still collide between
+  different documents and need a separately designed migration.
 - **Recents**: old path removed, new path added (Store + native menu sync).
 - **Reopen**: close → reopen via the new path is regression-tested.
-- Rust unit tests cover move/collision/missing-source; e2e covers the full
-  UI flow, recents and reopen.
+- Rust tests cover moves, collisions, dangling symlinks, concurrent rename
+  attempts, and path restrictions. Browser tests cover edits during the move,
+  draft ordering and failure, recents failure, save/close ordering and reopen.
+  Interactive native verification is still outstanding.
 
 ## Toolbar & undo/redo (review findings C/D)
 
@@ -123,6 +117,8 @@ Implemented as a **true rename**, not Save As (`actions.ts renameActiveDoc` +
 - [ ] Edit the document title → file renames on disk; collision is refused.
 - [ ] Libraries: enable/disable packs; Install flow; restart → persisted.
 - [ ] Insert shapes (click + drag); save; reopen embedded assets.
+- [ ] Select a shape; drag a quick-connect handle to another shape, move it,
+      undo/redo, save and reopen. Repeat the reported disappearing-arrow case.
 - [ ] Inspector: grid toggle, background, fill/stroke/width/opacity edits.
 - [ ] Undo/redo (⌘Z / ⌘⇧Z) and zoom controls (+ trackpad pinch/⌘wheel).
 - [ ] Sidebar + inspector toggles preserve viewport/selection.

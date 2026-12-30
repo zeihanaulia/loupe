@@ -4,23 +4,20 @@ Branch: `feat/ui-parity-shell` · captured by `tests/e2e/ui-capture.spec.ts`
 at the same 12 states, Chromium 1280×800 (plus 1440×900 and 1920×1080 for
 the default editor state).
 
-## 0. Reference screenshot — BLOCKED
+## 0. Reference and limitations
 
-**The diagrams.net reference image could not be accessed in this session:**
-it was not attached in a readable form, is not present in the repository
-(`docs/ui-parity/reference/` does not exist), is not anywhere in the
-workspace tree, and `~/Downloads` / `~/Desktop` are blocked by the sandbox.
+The owner supplied six diagrams.net screenshots. They are kept locally in
+`docs/ui-parity/reference/` and deliberately excluded from Git at the owner's
+request. The editor and Libraries references were inspected directly against
+the running Chromium capture below. The references show dark chrome and a
+dark grid; Loupe's capture uses its document's white canvas rather than
+silently changing document colors. Viewport, zoom and document content differ,
+so the screenshots are not pixel-equivalent.
 
-Consequently: **no claim of reference-based visual parity is made.** To lift
-this blocker, place the image at:
+![Current dark Libraries at 1920×1080](after/14-libraries-dark-1920x1080.png)
 
-```
-docs/ui-parity/reference/diagrams-net-editor.webp
-```
-
-Once present, the component assessment in §3 must be re-validated against it
-(the assessment below is against Loupe's own documented shell spec,
-`DESIGN-SYSTEM.md` §6.2.1, plus the canonical diagrams.net composition).
+**Acceptance is not complete.** The matrix is an honest reference-based
+assessment, not a claim of visual or native interaction parity.
 
 ## 1. Side-by-side state pairs
 
@@ -55,34 +52,39 @@ Once present, the component assessment in §3 must be re-validated against it
 - Canvas remains dominant; Excalidraw's floating tool dock stays top-center.
 - Light and dark themes both render through the same tokens.
 
-## 3. Component-level parity assessment (vs DESIGN-SYSTEM §6.2.1 + canonical diagrams.net)
+## 3. Component-level acceptance matrix (against supplied references)
 
 | Component | Assessment | Notes |
 | --- | --- | --- |
-| Top application bar | **Matches spec** | pending reference re-check |
-| Floating tool toolbar | **Engine-provided, position matches** | Excalidraw dock; not duplicated |
-| Left Shapes sidebar | **Matches spec** | search, groups, drag/click |
-| **Libraries view** | **Matches spec** | verified functionally + visually (§4 of `ui-parity.md`) |
-| Right inspector | **Functional & contextual; sections not tabs** | reference tabs pending image |
-| Zoom controls | **Matches spec** | live sync proven by tests |
-| Page navigation | **Gap (deferred)** | no engine supports pages |
-| Undo/redo | **Engine footer islands** | no public history API (§5 `ui-parity.md`) |
-| Canvas grid/page boundary | **Grid on demand; page view gap** | documented |
+| Overall canvas-first composition | **PARTIAL** | Same three areas, but Loupe adds a tab/status bar and its panels lack the reference's floating rounded treatment. |
+| Compact header | **PARTIAL** | Comparable height; action order, search and document controls differ. |
+| Floating top toolbar | **PARTIAL** | Centered engine dock, but more tools, different icons and active styling. |
+| Shapes sidebar | **PARTIAL** | Similar width and grouped shapes; Loupe uses larger labeled tiles, not the reference's dense grid. |
+| Libraries navigation/search | **PARTIAL** | Back, close, search and scrolling exist; reference uses grouped lists and a persistent bottom action. |
+| Library rows/thumbnails/toggles | **PARTIAL** | Bundled rows now show real thumbnails and right-aligned checkboxes; row density and native checkbox styling differ. Optional install disclosures increase row height. |
+| Additional reference libraries | **DEFERRED** | Referenced vendor collections are not bundled; no placeholder libraries are shown. |
+| Inspector hierarchy | **PARTIAL** | Contextual controls exist, but the reference's Page/Diagram tabs and toggle rows differ. |
+| Page-level settings | **PARTIAL** | Grid and background are supported; reference includes additional page and connection options. |
+| Canvas/background/grid | **PARTIAL** | Grid can be enabled; Loupe preserves actual document background instead of automatically matching the dark reference. |
+| Zoom | **PARTIAL** | Bottom-right zoom works but reset/fit visuals and reference's 1:1 control differ. |
+| Quick connect | **PARTIAL** | Four directional handles bind supported unrotated shapes; no draw.io shape-creation menu, and native acceptance is outstanding. |
+| Undo/redo position | **PARTIAL** | Excalidraw footer and shortcuts remain; reference places actions in the header. |
+| Page navigation/boundary | **DEFERRED** | Current scene engine has no multi-page document model. |
+| Reference sharing | **DEFERRED** | Draw.io sharing is outside this local/offline editor scope. |
+| Light appearance | **PARTIAL** | Loupe supports light mode; supplied references do not include a light counterpart for direct comparison. |
 
 ## 4. Remaining differences and justification
 
-1. **Reference image unavailable** — blocker; assessment cannot be finalized
-   against the authoritative screenshot (see §0).
-2. Page tabs bottom-left: not rendered — unsupported by current engines
+1. Page tabs bottom-left: not rendered — unsupported by current engines
    (no fake controls).
-3. Undo/redo not moved to the top bar: `@excalidraw/excalidraw` exposes no
+2. Undo/redo not moved to the top bar: `@excalidraw/excalidraw` exposes no
    undo/redo history API; fragile DOM/keyboard simulation was explicitly
    ruled out by the review. Footer islands + ⌘Z remain functional.
-4. Inspector uses sections, not Diagram/Style/Text tabs: tabs would be empty
+3. Inspector uses sections, not Diagram/Style/Text tabs: tabs would be empty
    or decorative for the supported property set.
-5. Page boundary / page view mode / background image: Excalidraw scene model
+4. Page boundary / page view mode / background image: Excalidraw scene model
    has no page concept.
-6. Excalidraw's own tool-dock styling (icon set, active tint) is
+5. Excalidraw's own tool-dock styling (icon set, active tint) is
    engine-provided; restyling it would require fragile third-party DOM
    manipulation and is documented as an engine-specific difference.
 

@@ -102,6 +102,13 @@ test.describe("ui capture", () => {
     await page.reload();
     await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
     await shot(page, "11-dark");
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const inspector = page.getByRole("button", { name: "Toggle Inspector (⇧⌘I)" });
+    if (await inspector.getAttribute("aria-pressed") !== "true") await inspector.click();
+    await page.getByRole("button", { name: "More shapes" }).click();
+    await shot(page, "14-libraries-dark-1920x1080");
+    await page.getByRole("button", { name: "Back to Shapes" }).click();
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ colorScheme: "light" });
     await page.reload();
     await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));

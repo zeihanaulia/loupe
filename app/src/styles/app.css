@@ -711,7 +711,8 @@ body {
      !important so it wins over Excalidraw's .theme--dark definition. */
   --theme-filter: none !important;
 }
-.quick-connect { position: absolute; pointer-events: none; z-index: 10; }
+.quick-connect-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 10; }
+.quick-connect { position: absolute; pointer-events: none; }
 .quick-connect-handle {
   position: absolute;
   width: var(--space-5);

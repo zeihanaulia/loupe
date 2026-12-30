@@ -54,7 +54,7 @@ export function QuickConnect({ anchor, apiRef }: { anchor: ConnectAnchor | null;
     if (api && target) connectShapes(api, anchor.id, target);
   }
 
-  return <div className="quick-connect" style={{ left: anchor.x, top: anchor.y, width: anchor.width, height: anchor.height }}>
+  return <div className="quick-connect-layer"><div className="quick-connect" style={{ left: anchor.x, top: anchor.y, width: anchor.width, height: anchor.height }}>
     {directions.map(({ direction, glyph, left, top }) => <button
       key={direction}
       type="button"
@@ -81,5 +81,5 @@ export function QuickConnect({ anchor, apiRef }: { anchor: ConnectAnchor | null;
         }
       }}
     >{glyph}</button>)}
-  </div>;
+  </div></div>;
 }

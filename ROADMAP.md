@@ -2,18 +2,13 @@
 
 > Derived from the research report `reports/Loupe viewer project research.md` (Dec 28, 2026) with one amendment: **tabs + split view were promoted to the v1 headline feature** (user decision, Dec 28, 2026).
 
-**Status (Dec 30, 2026, post-audit + UI parity pass):** the multi-engine
-branch was audited and merged (`119a343`); a follow-up UI/UX parity branch
-(`feat/ui-parity-shell`, PR #3) is **implemented and pending human visual and
-native acceptance — not merged**. Independent verification on the parity
-branch: **124/124 Vitest unit tests, 67/67 Playwright browser tests,
-10/10 Rust unit tests, `cargo clippy` clean, `cargo fmt --check` clean,
-TypeScript typecheck, production frontend build, and a release bundle build**
-(Dec 30, 2026; per-slice evidence in `docs/phase-0-baseline.md` and
-`docs/ui-parity.md`). The diagrams.net reference screenshot was inaccessible
-in-session, so **reference-based visual parity is explicitly not claimed**
-(`docs/ui-parity/comparison.md` §0); a local unsigned review `.app` is
-provided for the owner's manual acceptance checklist. Bundled shape
+**Status (Dec 30, 2026):** the multi-engine branch (`119a343`) and initial
+editor shell (PR #3, `7ee0955`) were merged. Follow-up PR #4 remains open:
+its reference-based visual assessment records material differences and native
+acceptance is outstanding. The owner-provided references are stored locally,
+not committed; see `docs/ui-parity/comparison.md` and `docs/ui-parity.md`.
+The reported disappearing-connector case has not yet been reproduced.
+Bundled shape
 libraries plus explicitly installed optional icon packs are live in the
 Shapes sidebar; Mermaid (`.mmd`/`.mermaid`) is a registered second format
 with an optional, deliberately limited offline preview. Full Mermaid
