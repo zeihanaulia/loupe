@@ -90,3 +90,38 @@ export const IconInspector = (p: P) => (
     <path d="M6.5 8.5h5M6.5 12h5M6.5 15.5h3" />
   </svg>
 );
+
+export const IconMore = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+    <circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export const IconZoomIn = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="M11 8v6M8 11h6M16 16l4.5 4.5" />
+  </svg>
+);
+
+export const IconZoomOut = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="M8 11h6M16 16l4.5 4.5" />
+  </svg>
+);
+
+export const IconZoomFit = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+  </svg>
+);
+
+export const IconSidebar = (p: P) => (
+  <svg {...base} {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+    <path d="M9.5 4.5v15" />
+  </svg>
+);

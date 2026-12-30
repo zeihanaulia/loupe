@@ -8,6 +8,7 @@ import {
 } from "@dnd-kit/core";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { Toolbar } from "./components/Toolbar";
+import { ZoomControls } from "./components/ZoomControls";
 import { ShapesSidebar } from "./components/ShapesSidebar";
 import { StatusBar } from "./components/StatusBar";
 import { GroupView } from "./components/GroupView";
@@ -370,6 +371,7 @@ export default function App() {
               </PanelGroup>
             )}
           </DndContext>
+          <ZoomControls />
         </div>
         <Inspector />
       </div>

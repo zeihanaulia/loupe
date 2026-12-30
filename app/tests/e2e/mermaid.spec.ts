@@ -187,11 +187,14 @@ test("disables Excalidraw-only commands for a Mermaid document", async ({ page }
     window.__loupe!.openPaths(["/docs/flow.mmd"]);
   }, source);
   await expect(page.locator(".tab")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "PNG" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "SVG", exact: true })).toBeDisabled();
+  // Secondary exports live in the overflow menu and stay disabled for Mermaid.
+  await page.getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Export PNG" })).toBeDisabled();
+  await expect(page.getByRole("menuitem", { name: "Export SVG" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Import SVG" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Insert Database" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await expect(page.getByTitle("Save (⌘S)")).toBeEnabled();
 });
 
 test("rejects binary content in a .mmd file without modifying it", async ({ page }) => {

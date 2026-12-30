@@ -57,6 +57,102 @@ body {
   margin: 0 var(--space-1);
 }
 
+/* Compact icon-first top bar controls (shell parity §6.2). */
+.tb-icon {
+  padding: 4px;
+  min-width: 30px;
+  min-height: 30px;
+  justify-content: center;
+}
+.tb-icon.active {
+  background: var(--fill-primary);
+}
+.tb-icon:disabled {
+  opacity: 0.4;
+}
+
+.tb-title {
+  flex: 0 1 260px;
+  min-width: 80px;
+  margin: 0 var(--space-3);
+  padding: 3px 8px;
+  border: var(--border-hairline) solid transparent;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--label-primary);
+  font-size: var(--type-body);
+  font-weight: 500;
+  text-align: left;
+}
+.tb-title:hover:not(:disabled) {
+  border-color: var(--separator);
+}
+.tb-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.tb-title:disabled {
+  color: var(--label-secondary);
+}
+
+/* Bottom-right zoom controls (shell parity §6.9). */
+.workspace-main {
+  position: relative;
+}
+.zoom-controls {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg-secondary);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-medium);
+  box-shadow: var(--shadow-medium);
+}
+.zoom-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--label-primary);
+  cursor: pointer;
+}
+.zoom-button:hover {
+  background: var(--fill-primary);
+}
+.zoom-button svg {
+  width: 16px;
+  height: 16px;
+}
+.zoom-value {
+  min-width: 48px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--label-primary);
+  font-size: var(--type-callout);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.zoom-value:hover {
+  background: var(--fill-primary);
+}
+
+/* Shell parity: Excalidraw's built-in zoom buttons move to Loupe's compact
+   bottom-right control; the tool dock and undo/redo stay built-in. */
+.excalidraw .zoom-button {
+  display: none !important;
+}
+
 .tool-button {
   display: inline-flex;
   align-items: center;
@@ -187,7 +283,7 @@ body {
 /* ---------------- Inspector (DESIGN-SYSTEM §6.6) ---------------- */
 
 .inspector {
-  width: 240px;
+  width: var(--inspector-width, 260px);
   flex: none;
   display: flex;
   flex-direction: column;
@@ -238,6 +334,85 @@ body {
   font-size: var(--type-callout);
   color: var(--label-primary);
   text-align: right;
+}
+
+/* Contextual style editing (shell parity §6.7). */
+.inspector-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 24px;
+  font-size: var(--type-subheadline);
+  color: var(--label-primary);
+}
+.inspector-toggle-row select {
+  font-size: var(--type-subheadline);
+  color: var(--label-primary);
+  background: var(--bg-tertiary);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-small);
+  padding: 2px 6px;
+}
+.inspector-style-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding-top: var(--space-1);
+}
+.inspector-style-label {
+  font-size: var(--type-subheadline);
+  color: var(--label-secondary);
+}
+.inspector-segments {
+  display: flex;
+  gap: 2px;
+}
+.segment {
+  flex: 1;
+  min-height: 22px;
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-small);
+  background: var(--bg-tertiary);
+  color: var(--label-primary);
+  font-size: var(--type-caption);
+  cursor: pointer;
+}
+.segment:hover {
+  background: var(--fill-primary);
+}
+.segment.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+.inspector-number {
+  width: 72px;
+  padding: 2px 6px;
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-small);
+  background: var(--bg-tertiary);
+  color: var(--label-primary);
+  font-size: var(--type-subheadline);
+  font-variant-numeric: tabular-nums;
+}
+.inspector-number:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.swatch-none {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--state-error) calc(50% - 1px),
+    var(--state-error) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -263,6 +438,8 @@ body {
 }
 
 .canvas-bg-swatch {
+  position: relative; /* clips the .swatch-none overlay to this swatch */
+  overflow: hidden;
   width: 22px;
   height: 22px;
   border-radius: var(--radius-small);

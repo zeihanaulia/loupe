@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { bootSeeded, drawRect } from "./helpers";
+import { bootSeeded, drawRect, splitSideBySide } from "./helpers";
 
 test("secondary view follows edits, stays read-only, and becomes editable when primary closes", async ({ page }) => {
   await bootSeeded(page);
   await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
   await expect(page.locator(".tab")).toHaveCount(1);
-  await page.getByTitle("Split Editor Side by Side (⌘\\)").click();
+  await splitSideBySide(page);
   await expect(page.locator(".pane:visible")).toHaveCount(2);
   const counts = () => page.evaluate(async () => {
     const path = "/src/lib/paneRegistry.ts";

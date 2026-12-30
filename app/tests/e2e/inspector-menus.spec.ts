@@ -29,8 +29,10 @@ test("inspector shows document + selection info and toggles", async ({ page }) =
   await expect(inspector).toContainText("Elements2");
   await expect(inspector).toContainText("Unsaved changes");
   await expect(inspector).toContainText("1 × rectangle");
-  await expect(inspector).toContainText("Stroke");
-  await expect(inspector).toContainText("#1e1e1e");
+  // stroke is a functional palette in the shell-parity inspector
+  const strokeGroup = inspector.getByRole("radiogroup", { name: "Stroke color" });
+  await expect(strokeGroup).toBeVisible();
+  await expect(strokeGroup.locator('.canvas-bg-swatch[title="#1e1e1e"]')).toHaveAttribute("aria-checked", "true");
 
   // toggle off with the toolbar again
   await page.getByTitle("Toggle Inspector (⇧⌘I)").click();
@@ -108,8 +110,9 @@ test("canvas contextual menu exports PNG and SVG", async ({ page }) => {
     })
     .toContain("<svg");
 
-  // export PNG through the toolbar → valid PNG signature bytes
-  await page.getByTitle("Export PNG").click();
+  // export PNG through the top-bar overflow → valid PNG signature bytes
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Export PNG" }).click();
   await expect
     .poll(async () => {
       const png = await readFs(page, "/downloads/alpha.png");

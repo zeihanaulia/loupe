@@ -183,7 +183,7 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
           <>
         <label className="shapes-search">
           <span>Search shapes</span>
-          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search shapes" />
+          <input id="shapes-search-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search shapes" />
         </label>
         {groups.filter((group) => group.symbols.length > 0).map((group) => (
         <details key={group.id} open>

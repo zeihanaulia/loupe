@@ -175,6 +175,39 @@ Elevation only marks layers that are genuinely on top — never stack decorative
 - The toolbar wraps around the window controls (no permanent safe area); sidebar and tab toggles live in the **View** menu.
 - Window state (active/inactive) uses system-defined appearances.
 
+### 6.2.1 Editor shell parity (2026-12-30, diagrams.net-style)
+
+The editor shell is canvas-first: compact top bar · left Shapes sidebar ·
+central canvas · right contextual Inspector · built-in floating tool dock ·
+bottom-right zoom controls · bottom status bar.
+
+- **Top application bar** (`--toolbar-height: 44px`): icon-first compact
+  buttons (30 pt hit targets) — Shapes toggle, Open, Save, Search-shapes —
+  followed by an **editable document title** that renames the file in place
+  through the Save As integrity path; right side: Inspector toggle and an
+  overflow (⋯) menu holding secondary actions (Save As, PNG/SVG export,
+  Split/Stack/Merge). No decorative or non-functional buttons: actions that
+  exist only natively (undo/redo) stay in Excalidraw's footer island.
+- **Floating tool dock:** Excalidraw's built-in top-center dock provides
+  selection/hand/shapes/connector/text/draw with active state, tooltips,
+  shortcuts and cursors. Loupe does not duplicate it.
+- **Zoom controls:** Loupe's own bottom-right control (− · live % · + ·
+  fit). The live percentage reads the pane's real `appState.zoom`; zoom
+  anchors the viewport center. Excalidraw's built-in zoom buttons are hidden
+  via CSS — an approved third-party UI exception (pinned dependency,
+  class-based; revisit on Excalidraw upgrades).
+- **Contextual Inspector** (`--inspector-width: 260px`): page-level
+  properties (grid toggle + grid size, canvas background palette) when
+  nothing is selected; functional style properties (fill/stroke palette,
+  width S/M/L, opacity steps, line style + arrowheads for connectors, W/H
+  for resizable shapes) when a selection exists. Controls that cannot affect
+  the current selection are not rendered; read-only views disable editing.
+- **Page navigation:** none of the current engines support multi-page
+  documents, so no page bar is rendered (explicit parity gap — see
+  `docs/ui-parity.md`). Never fake unsupported capabilities.
+- Opening/closing/resizing panels must not reset canvas viewport, zoom,
+  selection or document state (regression-tested).
+
 ### 6.3 Menus & shortcuts **(macOS)**
 
 - Every primary action has a menu entry and a standard macOS keyboard shortcut (⌘S, ⌘O, ⌘F, ⌘Q, ⌘W…).
@@ -264,7 +297,10 @@ Elevation only marks layers that are genuinely on top — never stack decorative
 
 ### 6.6 Inspector
 
-- Utility panel on the **right**, default width **240 pt**, toggleable (⇧⌘I) from the toolbar or the View menu.
+- Utility panel on the **right**, default width **260 pt** (`--inspector-width`), toggleable (⇧⌘I) from the toolbar or the View menu.
+- Contextual per §6.2.1: page properties with no selection; functional style
+  controls with a selection (documented above); flat label/value rows for
+  informational fields; no cards.
 - `bg.secondary` background, `border.hairline` in `separator` color on the left edge.
 - Three sections: **Document** (name, path, element count, save status), **Canvas background** (swatch palette), and **Selection** (count/type, position, size, stroke/fill colors).
 - The Canvas background palette must include light colors (white, cream `#fffce8`, gray `#f8f9fa`, light blue `#f5faff`, mint, pink) **plus non-black darks** (`#1c1c1e`, `#26324a`) — never only black/white.

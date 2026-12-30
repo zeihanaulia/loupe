@@ -52,6 +52,88 @@ export async function saveAsActive(): Promise<void> {
   if (path) await useDocuments.getState().saveAs(id, path);
 }
 
+/** Rename the active document's file in place (same directory, same format). */
+export async function renameActiveDoc(rawName: string): Promise<boolean> {
+  const ws = useWorkspace.getState();
+  const group = ws.groups.find((g) => g.id === ws.activeGroupId);
+  const tabId = group?.activeTabId;
+  const docId = tabId ? ws.tabs[tabId]?.docId : null;
+  const doc = docId ? useDocuments.getState().docs[docId] : null;
+  if (!docId || !doc?.path) return false;
+  const name = rawName.trim();
+  if (!name) return false;
+  const dot = doc.name.lastIndexOf(".");
+  const ext = dot > 0 ? doc.name.slice(dot) : "";
+  const next = name.endsWith(ext) ? name : name + ext;
+  if (next === doc.name) return false;
+  const dir = doc.path.slice(0, doc.path.lastIndexOf("/") + 1);
+  return useDocuments.getState().saveAs(docId, dir + next);
+}
+
+type SelectionStylePatch = Partial<{
+  strokeColor: string;
+  backgroundColor: string;
+  strokeWidth: number;
+  opacity: number;
+  strokeStyle: "solid" | "dashed";
+  startArrowhead: "none" | "arrow";
+  endArrowhead: "none" | "arrow";
+  width: number;
+  height: number;
+}>;
+
+/**
+ * Apply a style patch to the pane's current selection through the Excalidraw
+ * API. Only runs for editable Excalidraw views; edits flow through the normal
+ * onChange pipeline into the document session.
+ */
+export function applySelectionStyle(tabId: string, patch: SelectionStylePatch): void {
+  const ws = useWorkspace.getState();
+  const docId = ws.tabs[tabId]?.docId;
+  if (!docId || editableTabForDoc(ws.tabs, docId) !== tabId) return;
+  if (useDocuments.getState().docs[docId]?.formatId !== "excalidraw") return;
+  const api = paneRegistry.get(`view_${tabId}`)?.api;
+  if (!api) return;
+  const ids = new Set(useInspectorStore.getState().selections[tabId]?.ids ?? []);
+  if (!ids.size) return;
+  const sized = patch.width !== undefined || patch.height !== undefined;
+  const elements = api
+    .getSceneElements()
+    .map((el) => {
+      if (!ids.has(el.id)) return el;
+      const next = { ...el, ...patch } as typeof el;
+      if (sized && (el.type === "line" || el.type === "arrow" || el.type === "text")) {
+        // Resizing linear/text elements via width/height corrupts geometry;
+        // only container shapes accept direct size patches.
+        const { width: _w, height: _h, ...rest } = next as typeof el & Record<string, unknown>;
+        void _w; void _h;
+        return rest as typeof el;
+      }
+      return next;
+    });
+  api.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+}
+
+/** Update page-level view state (grid) for the pane's scene. */
+export function applyPageState(
+  tabId: string,
+  page: { gridModeEnabled?: boolean; gridSize?: number },
+): void {
+  const ws = useWorkspace.getState();
+  const docId = ws.tabs[tabId]?.docId;
+  if (!docId || editableTabForDoc(ws.tabs, docId) !== tabId) return;
+  if (useDocuments.getState().docs[docId]?.formatId !== "excalidraw") return;
+  const api = paneRegistry.get(`view_${tabId}`)?.api;
+  if (!api) return;
+  api.updateScene({
+    appState: {
+      gridModeEnabled: page.gridModeEnabled,
+      gridSize: page.gridSize,
+    } as never,
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  });
+}
+
 /** Insert an editable native shape into an editable Excalidraw view. */
 export function insertGeneralShape(type: GeneralShapeType, drop?: { tabId: string; clientX: number; clientY: number }): void {
   const ws = useWorkspace.getState();

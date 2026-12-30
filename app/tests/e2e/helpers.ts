@@ -61,6 +61,12 @@ export const readFs = (page: Page, path: string) =>
     return all[p] as string | undefined;
   }, path);
 
+/** Open the top-bar overflow menu and split side-by-side (shell parity). */
+export async function splitSideBySide(page: Page) {
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Split Side by Side" }).click();
+}
+
 /**
  * Draw a rectangle on a group's pane using Excalidraw's own keyboard
  * shortcut + pointer interaction (real editing pipeline). The first click
