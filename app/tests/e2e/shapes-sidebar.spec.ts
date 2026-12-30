@@ -1,6 +1,33 @@
 import { expect, test } from "@playwright/test";
 import { bootSeeded, readFs, splitSideBySide } from "./helpers";
 
+test("disabling a library keeps shapes already inserted into the document", async ({ page }) => {
+  await bootSeeded(page);
+  await page.evaluate(() => localStorage.setItem("loupe.shapeLibraries", JSON.stringify(["infrastructure"])));
+  await page.reload();
+  await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
+  await page.getByLabel("Search shapes").fill("database");
+  await page.getByRole("button", { name: "Insert Database" }).click();
+  await page.getByTitle("Save (⌘S)").click();
+  await expect.poll(async () => Object.keys(JSON.parse((await readFs(page, "/docs/alpha.excalidraw"))!).files).length).toBe(1);
+  // Disable the library in the Libraries view
+  await page.getByRole("button", { name: "More shapes" }).click();
+  await page.getByRole("checkbox", { name: "Infrastructure" }).uncheck();
+  await page.getByRole("button", { name: "Back to Shapes" }).click();
+  // palette removed from the sidebar…
+  await expect(page.getByRole("button", { name: "Insert Database" })).toHaveCount(0);
+  // …but the saved document still owns its embedded shape
+  const saved = JSON.parse((await readFs(page, "/docs/alpha.excalidraw"))!);
+  expect(saved.elements.filter((e: { type: string }) => e.type === "image")).toHaveLength(1);
+  expect(Object.keys(saved.files)).toHaveLength(1);
+  // re-enable restores availability
+  await page.getByRole("button", { name: "More shapes" }).click();
+  await page.getByRole("checkbox", { name: "Infrastructure" }).check();
+  await page.getByRole("button", { name: "Back to Shapes" }).click();
+  await page.getByLabel("Search shapes").fill("database");
+  await expect(page.getByRole("button", { name: "Insert Database" })).toBeVisible();
+});
+
 test("uses additional infrastructure symbols offline with an existing library selection", async ({ page, context }) => {
   await bootSeeded(page);
   await page.evaluate(() => localStorage.setItem("loupe.shapeLibraries", JSON.stringify(["infrastructure"])));

@@ -1,15 +1,21 @@
 # UI/UX parity — diagrams.net-style editor shell (2026-12-30)
 
-**Status:** implemented on `feat/ui-parity-shell`; **reference:** the
-diagrams.net editor layout supplied with the parity request. The reference
-screenshot was not machine-readable in this session, so the canonical
-diagrams.net editor composition was used as the visual reference; if a
-specific screenshot differs, treat this document as the audit baseline to
-reconcile.
+**Status:** implementation complete on `feat/ui-parity-shell`, **pending human
+visual + native acceptance**. Merge gate = owner approval (per review
+directive); automated tests alone are not approval.
 
-**Native verification:** NOT RUN — per `docs/phase-0-native-isolation-design.md`
-(no safe isolated harness in this environment). All interaction evidence is
-Playwright/Chromium; do not read it as on-device WKWebView results.
+**Reference blocker:** the authoritative diagrams.net screenshot could not be
+accessed in this session (not attached readably, not in the repo, workspace
+searched, `~/Downloads`/`~/Desktop` sandbox-blocked). Place it at
+`docs/ui-parity/reference/diagrams-net-editor.webp` to lift the blocker and
+re-validate `docs/ui-parity/comparison.md` §3 against it. **No claim of
+reference-based visual parity is made meanwhile.**
+
+**Native verification:** NOT RUN as an interactive session — per
+`docs/phase-0-native-isolation-design.md` (no safe isolated harness). A
+review `.app` build is provided for the owner's manual acceptance (checklist
+below); Playwright/Chromium results must not be read as on-device WKWebView
+results.
 
 ## Before / after screenshots
 
@@ -49,6 +55,81 @@ Playwright/Chromium; do not read it as on-device WKWebView results.
   stay within viewport (no clipping).
 - Visual baselines: `tests/e2e/visual-editor.spec.ts-snapshots/` (default,
   shape-selected, mermaid, dark) at 1280×800, 2% pixel tolerance.
+
+## Libraries sidebar — priority verification (review finding A)
+
+Structure (visually reviewed in `after/04-libraries.png`, functionally tested):
+
+- **Back navigation** (← returns to Shapes), **Libraries heading**, **close ×** — present.
+- **Compact vertically scrollable list** — present; long provenance URLs and
+  SHA-256 strings are collapsed into per-row `Provenance` details so rows stay
+  dense while disclosures remain accessible.
+- **Library rows**: name, caption metadata (source/license/size), **right-aligned toggles** — bundled rows show checked state; optional packs show an
+  explicit **Install** button (never shown as installed before install).
+- **Persistent bottom actions**: the Shapes view keeps `Import SVG | More
+  shapes`; the Libraries view intentionally adds no extra bottom bar because
+  no additional real library operations exist (no importable library format is
+  supported — no fake "Add library" control).
+
+Behavior (automated, `shapes-sidebar.spec.ts` + `optional-pack.spec.ts`):
+
+- Shapes ⇄ Libraries navigation, activation/deactivation, persistence across
+  reload — covered.
+- **Disabling a library does not touch shapes already inserted or saved**
+  (new dedicated test: insert → save → disable → embedded image intact →
+  re-enable restores availability).
+- Installed vs available states, loading (Installing…), install failure with
+  rollback — covered by optional-pack tests; checksums verified at install
+  and re-verified on every load; offline behavior covered with
+  `context.setOffline(true)` and zero external requests.
+
+## Document rename semantics (review finding B)
+
+Implemented as a **true rename**, not Save As (`actions.ts renameActiveDoc` +
+`platform.rename` + Rust `rename_file`):
+
+- The file **moves**: source is gone afterwards (no duplicate), content and
+  dirty state untouched, extension preserved; same-directory only.
+- **Collision**: an existing destination (on disk or open in another tab) is
+  refused with a visible error banner; both files verified intact in tests.
+- **Failed filesystem ops**: error surfaced, title input reverts, no state change.
+- **Drafts**: old-path draft deleted; if the document is dirty, the draft is
+  re-keyed to the new path (crash recovery keeps working).
+- **Recents**: old path removed, new path added (Store + native menu sync).
+- **Reopen**: close → reopen via the new path is regression-tested.
+- Rust unit tests cover move/collision/missing-source; e2e covers the full
+  UI flow, recents and reopen.
+
+## Toolbar & undo/redo (review findings C/D)
+
+- Tool dock: Excalidraw's built-in top-center dock is retained **because it
+  already satisfies the shell requirements** (active state, tooltips,
+  shortcuts, cursors); engine CSS is not overridden beyond hiding its zoom
+  island. Icon sizing/spacing therefore follows the engine — recorded as an
+  engine-specific difference, not silently accepted as reference parity.
+- **Undo/redo**: `@excalidraw/excalidraw` exposes **no public history API**
+  (verified against the shipped type definitions). Shell-level undo/redo
+  buttons would require fragile third-party DOM/keyboard simulation, which
+  the review forbade. Undo/redo therefore stays in Excalidraw's footer
+  islands + ⌘Z/⌘⇧Z. Functional, position differs from the reference header —
+  documented gap.
+- Zoom anchor/sync: tests assert center-anchored zoom, live % equality with
+  `appState.zoom`, fit and reset.
+
+## Manual native acceptance checklist (owner — review `.app`)
+
+- [ ] Application launches; window resize + fullscreen behave.
+- [ ] Open existing `.excalidraw`, `.mmd`, `.mermaid` documents.
+- [ ] Edit the document title → file renames on disk; collision is refused.
+- [ ] Libraries: enable/disable packs; Install flow; restart → persisted.
+- [ ] Insert shapes (click + drag); save; reopen embedded assets.
+- [ ] Inspector: grid toggle, background, fill/stroke/width/opacity edits.
+- [ ] Undo/redo (⌘Z / ⌘⇧Z) and zoom controls (+ trackpad pinch/⌘wheel).
+- [ ] Sidebar + inspector toggles preserve viewport/selection.
+- [ ] Keyboard shortcuts (⌘O/⌘S/⇧⌘I/⌘\) and native menus work.
+- [ ] Mermaid workspace: source edit + limited preview.
+- [ ] Light/dark appearance switch.
+- [ ] Note: build is local/unsigned — Gatekeeper may require right-click → Open.
 
 ## Remaining parity gaps (explicit, do not claim done)
 

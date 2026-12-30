@@ -97,8 +97,11 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
             <div className="library-row">
               <span>Lucide sample
                 <small className="library-meta">Lucide 0.468.0 · ISC · 824 bytes</small>
-                <small className="library-meta">{lucideSample.source}</small>
-                <small className="library-meta">SHA-256: {lucideSample.sha256}</small>
+                <details className="library-provenance">
+                  <summary>Provenance</summary>
+                  <small className="library-meta">{lucideSample.source}</small>
+                  <small className="library-meta">SHA-256: {lucideSample.sha256}</small>
+                </details>
               </span>
               {installedSvg ? (
                 <label><input aria-label="Lucide sample" type="checkbox" checked={enabled.includes(lucideSample.id)}
@@ -114,7 +117,10 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
             <div className="library-row">
               <span>Lucide infrastructure
                 <small className="library-meta">Lucide 0.468.0 · ISC · 3,558 bytes · 8 icons</small>
-                <small className="library-meta">{lucideCollection.source}</small>
+                <details className="library-provenance">
+                  <summary>Provenance</summary>
+                  <small className="library-meta">{lucideCollection.source}</small>
+                </details>
                 <details><summary>Asset checksums</summary>
                   {lucideCollection.assets.map((asset) => (
                     <small className="library-meta" key={asset.id}>{asset.id}.svg · {asset.bytes} bytes · SHA-256: {asset.sha256}</small>
@@ -135,9 +141,12 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
             <div className="library-row">
               <span>Devicon technology
                 <small className="library-meta">Devicon v2.18.0 · MIT · 26,687 bytes · 5 icons</small>
-                <small className="library-meta">Devicon · Copyright © 2015 konpa · MIT notice included</small>
-                <small className="library-meta">{deviconCollection.source}</small>
                 <small className="library-meta">Trademarks belong to their owners; identify products only, without implying endorsement. Follow each brand policy.</small>
+                <details className="library-provenance">
+                  <summary>Provenance</summary>
+                  <small className="library-meta">Devicon · Copyright © 2015 konpa · MIT notice included</small>
+                  <small className="library-meta">{deviconCollection.source}</small>
+                </details>
                 <details><summary>Asset checksums</summary>
                   {deviconCollection.assets.map((asset) => (
                     <small className="library-meta" key={asset.id}>{asset.id} · {asset.bytes} bytes · SHA-256: {asset.sha256}</small>
@@ -158,9 +167,12 @@ export function ShapesSidebar({ onClose }: { onClose: () => void }) {
             <div className="library-row">
               <span>Devicon operations
                 <small className="library-meta">Devicon v2.18.0 · MIT · 10,724 bytes · 6 icons</small>
-                <small className="library-meta">Devicon · Copyright © 2015 konpa · MIT notice included</small>
-                <small className="library-meta">{deviconOperations.source}</small>
                 <small className="library-meta">Trademarks belong to their owners; identify products only, without implying endorsement. Follow each brand policy.</small>
+                <details className="library-provenance">
+                  <summary>Provenance</summary>
+                  <small className="library-meta">Devicon · Copyright © 2015 konpa · MIT notice included</small>
+                  <small className="library-meta">{deviconOperations.source}</small>
+                </details>
                 <details><summary>Asset checksums</summary>
                   {deviconOperations.assets.map((asset) => (
                     <small className="library-meta" key={asset.id}>{asset.id} · {asset.bytes} bytes · SHA-256: {asset.sha256}</small>

@@ -58,15 +58,68 @@ test("top bar: icon toggles, editable title renames the file, search focuses sid
   await page.getByRole("button", { name: "Search shapes", exact: true }).click();
   await expect(page.locator("#shapes-search-input")).toBeFocused();
 
-  // Rename through the editable title writes a same-format sibling file
-  // (Save As semantics: the original file stays on disk).
+  // True rename: the file MOVES (no duplicate), recents follow, reopen works.
   const title = page.getByRole("textbox", { name: "Document title" });
   await expect(title).toHaveValue("alpha.excalidraw");
   await title.fill("renamed.excalidraw");
   await title.press("Enter");
   await expect.poll(() => readFs(page, "/docs/renamed.excalidraw")).not.toBeNull();
   await expect.poll(async () => (await readFs(page, "/docs/renamed.excalidraw")) ?? "").toContain("rect_alpha");
+  expect((await readFs(page, "/docs/alpha.excalidraw")) ?? "").toBe(""); // original moved away
   await expect(title).toHaveValue("renamed.excalidraw");
+  const recents = await page.evaluate(() => JSON.parse(localStorage.getItem("loupe.recent") ?? "[]") as string[]);
+  expect(recents).toContain("/docs/renamed.excalidraw");
+  expect(recents).not.toContain("/docs/alpha.excalidraw");
+  // close and reopen the renamed file through the normal open path
+  await page.getByRole("button", { name: "Close renamed.excalidraw" }).click();
+  await expect(page.locator(".tab")).toHaveCount(0);
+  await page.evaluate(() => window.__loupe!.openPaths(["/docs/renamed.excalidraw"]));
+  await expect(page.locator(".tab")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Insert Rectangle" })).toBeEnabled();
+});
+
+test("rename refuses an existing destination without overwriting anything", async ({ page }) => {
+  await openScene(page);
+  await page.evaluate(() => {
+    const all = JSON.parse(localStorage.getItem("loupe.fs") ?? "{}");
+    all["/docs/taken.excalidraw"] = JSON.stringify({ type: "excalidraw", version: 2, source: "x", elements: [], appState: {}, files: {} });
+    localStorage.setItem("loupe.fs", JSON.stringify(all));
+  });
+  const title = page.getByRole("textbox", { name: "Document title" });
+  await title.fill("taken.excalidraw");
+  await title.press("Enter");
+  await expect(page.getByRole("alert")).toContainText(/already exists/i);
+  // both files intact, title reverted
+  expect(JSON.parse((await readFs(page, "/docs/taken.excalidraw"))!).elements).toHaveLength(0);
+  expect((await readFs(page, "/docs/alpha.excalidraw")) ?? "").toContain("rect_alpha");
+  await expect(title).toHaveValue("alpha.excalidraw");
+});
+
+test("React hook order stays stable across the document lifecycle", async ({ page }) => {
+  const hookErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error" && /hook/i.test(msg.text())) hookErrors.push(msg.text().slice(0, 200));
+  });
+  page.on("pageerror", (err) => {
+    if (/hook/i.test(err.message)) hookErrors.push(err.message.slice(0, 200));
+  });
+  // startup without a document
+  await bootSeeded(page);
+  await expect(page.getByRole("toolbar", { name: "Main toolbar" })).toBeVisible();
+  // open
+  await page.evaluate(() => window.__loupe!.openPaths(["/docs/alpha.excalidraw"]));
+  await expect(page.locator(".tab")).toHaveCount(1);
+  // switch documents
+  await page.evaluate(() => window.__loupe!.openPaths(["/docs/beta.excalidraw"]));
+  await expect(page.locator(".tab")).toHaveCount(2);
+  // close the active document
+  await page.getByRole("button", { name: "Close beta.excalidraw" }).click();
+  await expect(page.locator(".tab")).toHaveCount(1);
+  // reopen
+  await page.evaluate(() => window.__loupe!.openPaths(["/docs/beta.excalidraw"]));
+  await expect(page.locator(".tab")).toHaveCount(2);
+  await expect(page.getByRole("toolbar", { name: "Main toolbar" })).toBeVisible();
+  expect(hookErrors).toEqual([]);
 });
 
 test("zoom controls: buttons change the real canvas zoom and stay in sync", async ({ page }) => {

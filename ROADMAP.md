@@ -2,23 +2,28 @@
 
 > Derived from the research report `reports/Loupe viewer project research.md` (Dec 28, 2026) with one amendment: **tabs + split view were promoted to the v1 headline feature** (user decision, Dec 28, 2026).
 
-**Status (Dec 30, 2026, post-audit):** the multi-engine branch was audited
-(code review + security review) before merge; all P0/P1 findings are resolved.
-Independent verification on the final state: **124/124 Vitest unit tests,
-51/51 Playwright browser tests, 9/9 Rust unit tests, `cargo clippy` clean,
-`cargo fmt --check` clean, TypeScript typecheck, production frontend build,
-and a release bundle build** (all run Dec 30, 2026; per-slice evidence in
-`docs/phase-0-baseline.md` "Latest application-level update"). Bundled shape
+**Status (Dec 30, 2026, post-audit + UI parity pass):** the multi-engine
+branch was audited and merged (`119a343`); a follow-up UI/UX parity branch
+(`feat/ui-parity-shell`, PR #3) is **implemented and pending human visual and
+native acceptance — not merged**. Independent verification on the parity
+branch: **124/124 Vitest unit tests, 67/67 Playwright browser tests,
+10/10 Rust unit tests, `cargo clippy` clean, `cargo fmt --check` clean,
+TypeScript typecheck, production frontend build, and a release bundle build**
+(Dec 30, 2026; per-slice evidence in `docs/phase-0-baseline.md` and
+`docs/ui-parity.md`). The diagrams.net reference screenshot was inaccessible
+in-session, so **reference-based visual parity is explicitly not claimed**
+(`docs/ui-parity/comparison.md` §0); a local unsigned review `.app` is
+provided for the owner's manual acceptance checklist. Bundled shape
 libraries plus explicitly installed optional icon packs are live in the
 Shapes sidebar; Mermaid (`.mmd`/`.mermaid`) is a registered second format
 with an optional, deliberately limited offline preview. Full Mermaid
 rendering, BPMN/DMN, `.drawio`, Quick Look, PDF export, auto-update and
 notarization remain outstanding, and native WKWebView interactions are still
 verified only through browser-equivalent tests, not on-device. Known
-hardening debt (inherited or deferred, tracked in the merge PR): Tauri CSP is
-null and custom IPC file commands are unscoped; `npm audit` reports 12
-advisories in the inherited `@excalidraw/excalidraw` dependency tree with no
-non-breaking fix available.
+hardening debt (inherited or deferred): Tauri CSP is null and custom IPC
+file commands are unscoped; `npm audit` reports 12 advisories in the
+inherited `@excalidraw/excalidraw` dependency tree with no non-breaking fix
+available.
 
 ## Scope principles
 

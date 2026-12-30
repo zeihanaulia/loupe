@@ -183,11 +183,13 @@ bottom-right zoom controls · bottom status bar.
 
 - **Top application bar** (`--toolbar-height: 44px`): icon-first compact
   buttons (30 pt hit targets) — Shapes toggle, Open, Save, Search-shapes —
-  followed by an **editable document title** that renames the file in place
-  through the Save As integrity path; right side: Inspector toggle and an
-  overflow (⋯) menu holding secondary actions (Save As, PNG/SVG export,
-  Split/Stack/Merge). No decorative or non-functional buttons: actions that
-  exist only natively (undo/redo) stay in Excalidraw's footer island.
+  followed by an **editable document title** that performs a TRUE file rename
+  (same directory, moves the file, refuses collisions with a visible error,
+  keeps drafts/recents in sync — never a silent Save-As copy); right side:
+  Inspector toggle and an overflow (⋯) menu holding secondary actions
+  (Save As, PNG/SVG export, Split/Stack/Merge). No decorative or
+  non-functional buttons: actions that exist only natively (undo/redo) stay
+  in Excalidraw's footer islands because the engine exposes no history API.
 - **Floating tool dock:** Excalidraw's built-in top-center dock provides
   selection/hand/shapes/connector/text/draw with active state, tooltips,
   shortcuts and cursors. Loupe does not duplicate it.
@@ -196,12 +198,13 @@ bottom-right zoom controls · bottom status bar.
   anchors the viewport center. Excalidraw's built-in zoom buttons are hidden
   via CSS — an approved third-party UI exception (pinned dependency,
   class-based; revisit on Excalidraw upgrades).
-- **Contextual Inspector** (`--inspector-width: 260px`): page-level
-  properties (grid toggle + grid size, canvas background palette) when
-  nothing is selected; functional style properties (fill/stroke palette,
-  width S/M/L, opacity steps, line style + arrowheads for connectors, W/H
-  for resizable shapes) when a selection exists. Controls that cannot affect
-  the current selection are not rendered; read-only views disable editing.
+- **Contextual Inspector** (`--inspector-width: 260px`): compact header with
+  a live selection status; page-level properties (grid toggle + grid size,
+  canvas background palette) when nothing is selected; functional style
+  properties (fill/stroke palette, width S/M/L, opacity steps, line style +
+  arrowheads for connectors, W/H for resizable shapes) when a selection
+  exists. Controls that cannot affect the current selection are not
+  rendered; read-only views disable editing.
 - **Page navigation:** none of the current engines support multi-page
   documents, so no page bar is rendered (explicit parity gap — see
   `docs/ui-parity.md`). Never fake unsupported capabilities.

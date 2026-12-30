@@ -8,6 +8,7 @@ import { useDocuments } from "../store/documents";
 import { editableTabForDoc, useWorkspace } from "../store/workspace";
 import { paneRegistry } from "./paneRegistry";
 import { sanitizeAssetSvg } from "./assetSvg";
+import { fileNameOf } from "./excalidrawIO";
 import type { DataURL } from "@excalidraw/excalidraw/types";
 import type { ExcalidrawLinearElement, FileId } from "@excalidraw/excalidraw/element/types";
 import { useInspector as useInspectorStore } from "../store/inspector";
@@ -52,13 +53,19 @@ export async function saveAsActive(): Promise<void> {
   if (path) await useDocuments.getState().saveAs(id, path);
 }
 
-/** Rename the active document's file in place (same directory, same format). */
+/**
+ * True rename of the active document's file: the file MOVES on disk (no
+ * duplicate left behind), collisions and cross-format targets are refused
+ * with a visible error, drafts and recents follow the document. Content and
+ * dirty state are untouched — this is not Save As.
+ */
 export async function renameActiveDoc(rawName: string): Promise<boolean> {
   const ws = useWorkspace.getState();
   const group = ws.groups.find((g) => g.id === ws.activeGroupId);
   const tabId = group?.activeTabId;
   const docId = tabId ? ws.tabs[tabId]?.docId : null;
-  const doc = docId ? useDocuments.getState().docs[docId] : null;
+  const docs = useDocuments.getState().docs;
+  const doc = docId ? docs[docId] : null;
   if (!docId || !doc?.path) return false;
   const name = rawName.trim();
   if (!name) return false;
@@ -66,8 +73,35 @@ export async function renameActiveDoc(rawName: string): Promise<boolean> {
   const ext = dot > 0 ? doc.name.slice(dot) : "";
   const next = name.endsWith(ext) ? name : name + ext;
   if (next === doc.name) return false;
-  const dir = doc.path.slice(0, doc.path.lastIndexOf("/") + 1);
-  return useDocuments.getState().saveAs(docId, dir + next);
+  const oldPath = doc.path;
+  const dir = oldPath.slice(0, oldPath.lastIndexOf("/") + 1);
+  const destination = dir + next;
+  if (destination === oldPath) return false;
+  if (Object.values(docs).some((d) => d.id !== docId && d.path === destination)) {
+    useDocuments.setState({ error: "Rename failed: destination is already open in another document." });
+    return false;
+  }
+  try {
+    await platform.rename(oldPath, destination);
+    // Drafts follow the document: drop the old key, mirror dirty content.
+    await platform.draftDelete(oldPath);
+    if (doc.dirty) await platform.draftSave(destination, doc.json);
+    // Recents: remove the stale path, publish the new one.
+    await platform.removeRecentFile(oldPath);
+    await platform.addRecentFile(destination);
+    useDocuments.setState({
+      docs: {
+        ...useDocuments.getState().docs,
+        [docId]: { ...doc, path: destination, name: fileNameOf(destination) },
+      },
+    });
+    return true;
+  } catch (err) {
+    useDocuments.setState({
+      error: `Rename failed: ${err instanceof Error ? err.message : String(err)}`,
+    });
+    return false;
+  }
 }
 
 type SelectionStylePatch = Partial<{
